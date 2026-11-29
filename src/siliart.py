@@ -56,14 +56,14 @@ GLYPHS = {
 # and `local_y` offset inside that column. X is automatically centered between vertical straps!
 # Format: (text, rail_col, local_y, orientation ('N','S','E','W'), pitch_x, pitch_y)
 TEXT_LABELS = [
-    ('TRIPLE-T', 0, 2.0, 'N', 0.95, 1.20),
-    ('2026',     0, 14.0, 'N', 1.20, 1.20),
+    ('TRIPLE-T THE TERNARY ASIC', 0, 2.0, 'N', 0.95, 1.20),
+    ('2026 : ALPS',     0, 14.0, 'N', 1.20, 1.20),
 ]
 
 # Format: (filename, rail_col, local_y, target_px_w, target_px_h, pitch_x, pitch_y, orient, dither, invert)
 # Note: 36 px @ pitch_x=1.20 um = 43.2 um wide -> fits inside the 49.0 um column between vertical M4 straps!
 ART_PLACEMENTS = [
-    ('approved_01.png', 1, 2.0, 36, 36, DEFAULT_PITCH_X, DEFAULT_PITCH_Y, 'N', True, False),
+    ('hilbert.png', 1, 2.0, 36, 36, DEFAULT_PITCH_X, DEFAULT_PITCH_Y, 'N', True, False),
 ]
 
 

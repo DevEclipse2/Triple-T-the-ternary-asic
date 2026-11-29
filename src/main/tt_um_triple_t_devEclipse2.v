@@ -50,20 +50,23 @@ module tt_um_triple_t_devEclipse2 (
         else if (core_ce)      mem_ready_sticky <= 1'b0;
     end
 
-    // OSPI PHY signals
+
     wire       opi_cs_n, opi_sclk, opi_reset_n;
     wire [7:0] opi_sio_out;
     wire       opi_sio_oe;
     wire       opi_dqsm_out, opi_dqsm_oe;
 
     /*
+
     new register/buffer
 
-    staging buffer : 16 entries, 2 bytes (used for memory stuff) = 32 bytes
+    staging buffer : 16 entries, 2 bytes = 32 bytes
+    #since the length of each command is known, we can pack them very smartly & tightly
 
+    remember to see which can feasibly be run at full clock
     interface connects the multiple possible command intake pathes into one, and also helps cross the clock domain
     spi 0 flash (1/2 clock or possibly full)
-    spi 1 (1/2 clock)
+    spi 1 (1/2 clock or possibly full)
     qspi (2 of them at 1/2 clock)
     ospi octalram (1/4 clock quad pump)
     brains (1/4 clock)
@@ -71,10 +74,12 @@ module tt_um_triple_t_devEclipse2 (
 
     device addresses
     0 : spi 1
-    1 : qspi 0
-    2 : qspi 1
-    3 : ospi  (when applicable)
-    4 : spi 0 (when applicable)
+    1 : qspi 0 (usually used for ssram)
+    2 : qspi 1 (usually used for screen)
+    3 : ospi  (when applicable) (octalram psram)
+    4 : spi 0 (when applicable) (boot flash)
+
+    
 
     since octalram reads 2 byte bursts, it effectively delivers 1 operation per read
     qspi ssram needs to run 4 times to get the data
@@ -83,14 +88,14 @@ module tt_um_triple_t_devEclipse2 (
 
 
     the bridge chipset runs at full clock
-    the bridge chipset implements some of the unused micro ops 
 
+    !new key feature! : the 0th register now exists, as the old stack pc
 
-    0 param (bridge chipset intercept)
-    0100 : end chipset work, begin streaming instructions to brains
-    1001 : begin chipset work (hold brains idle/ stop it's clock)
-    1110 : hold until ospi finishes entire thing
-    1111 : clear staging buffer
+    0 param
+    0100 : end chipset work (pop stack)
+    1001 : hold until ospi/ ospi state machine finishes current job (can be read, write or refresh)
+    1110 : ospi refresh
+    1111 : begin chipset work
 
     1 param (some of them can be intercepted by the bridge chipset)
     *remember chip select is driven separately as any normal gpio event
@@ -117,8 +122,21 @@ module tt_um_triple_t_devEclipse2 (
         1111 : qspi 1   transmit data
     1100 : hold 4 trits as extended memory address for ospi psram read (lsb is use mask bit)
     1101 : read staging buffer as commands starting from index
-    1110 : 
-    1111 : 
+    1110 : set pin modes
+            0000: uio 7:0 to ospi
+            0001: uio 7:0 to 2 x qspi
+            0010: uio 7:0 : qspi 1 active, qspi 0 (uio 3:0) used as gpio
+            0011: uio 7:0 : qspi 0 active, qspi 1 (uio 7:4) used as gpio
+            010x: ui_1 switch between gpio input and bus_data_in_0 (which directly feeds 8bit bus data into staging buffer) (x = 0 : gpio inout, x = 1 : bus data in )
+            011x: ui_2 switch between gpio input and bus_data_in_1
+            100x: ui_3 switch between gpio input and bus_data_in_2
+            101x: ui_4 switch between gpio input and bus_data_in_3
+            101x: ui_5 switch between gpio input and bus_data_ready (when ui_5 is high and it's mode is bus data ready, ui_1-4 input data is dropped inside staging buffer)
+            110x: ui_6 switch between spi1 miso  and bus_data_addr (when ui_6 is high and it's mode is bus data addr, ui_1-4 input data acts as staging buffer address for next input data to drop inside)
+                for this input system, when the data finishes writing to staging buffer, bus data ready must fall low and go back up before it is latched again
+                combined with the allowed reading of ui_in in any mode, a software handshake can be designed
+            111x: uo_0 switch between gpio output and spi1 mosi
+    1111 : free space
 
 
     2 param
@@ -135,17 +153,18 @@ module tt_um_triple_t_devEclipse2 (
         1000 : qspi 0 latch data with 16 bit staging buffer
         1001 : qspi 1 latch data with 16 bit staging buffer
         1010 : spi  1 latch data with 16 bit staging buffer
-    1001 : memory read from addess, param 2 : save to buffer index
+        
+    1001 : memory read from addess, param 2 : save to buffer index (6 bytes,aka 2x12 trits)
     1010 : pin read/set, param 1: pin index, param 2: 1 trit address to save result/read from, lsb: read/set 
+            since its 24 pins with 8 dedicated inputs and outputs, they drop into 16 perfectly (ui_in can be read perfectly even if it's mode is not actively set )
     1011 : spi device read data to staging buffer (3 bit address, lsb is unused),  4 bit staging buffer address
-    1110 :
+    1110 : memory write to address (param 1 is register id of write address), (param2 is 4 bit staging buffer address)
 
     3 param
     0111 : conditional 3 way jump, param 0 is {3 trit address,1 trit use mask}, param 1 is pc switch if it's unknown, param 2 is pc switch if it's false, and the program proceeds normally if it's true
-    1101 : param 0 : buffer index (read 3 entries), param 1,2: save to register locations
-    1110 : 
-    1111 : 
-
+    1101 : write from staging buffer to register space param 0 : buffer index (read 3 entries), param 1,2: save to register locations
+    1110 : memory write from address (param 0) plus cached extended memory address, data (param 1), data (param 2)
+    1111 : write from register space to staging buffer param 0 : buffer index (read 3 entries), param 1,2: register locations
 
     */
 
@@ -197,23 +216,6 @@ module tt_um_triple_t_devEclipse2 (
         .opi_dqsm_in  (ui_in[0]),
         .opi_dqsm_out (opi_dqsm_out),
         .opi_dqsm_oe  (opi_dqsm_oe)
-    );
-
-    dummy_cpu u_core (
-        .clk          (clk),
-        .rst_n        (rst_n),
-        .core_ce      (core_ce),
-        .run_en       (ui_in[1]),
-        .mem_req      (mem_req),
-        .mem_rw       (mem_rw),
-        .mem_burst_6b (mem_burst_6b),
-        .mem_addr     (mem_addr),
-        .mem_wdata    (mem_wdata),
-        .mem_rdata    (mem_rdata),
-        .mem_ready    (mem_ready_sticky),
-        .mem_status   (mem_status),
-        .err_flag     (err_flag),
-        .dbg_state    (dbg_state)
     );
 
     // Pin Assignments
