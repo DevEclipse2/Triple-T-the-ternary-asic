@@ -61,15 +61,20 @@ module tt_um_triple_t_devEclipse2 (
     new register/buffer
 
     staging buffer : 16 entries, 2 bytes = 32 bytes
-    #since the length of each command is known, we can pack them very smartly & tightly
+    #since the length of each command is known, we can pack them slightly tighter
+        up to 2 0 param (1 byte ops)
+        up to 1 any other param count
 
-    remember to see which can feasibly be run at full clock
+
+
     interface connects the multiple possible command intake pathes into one, and also helps cross the clock domain
     spi 0 flash (1/2 clock or possibly full)
     spi 1 (1/2 clock or possibly full)
     qspi (2 of them at 1/2 clock)
     ospi octalram (1/4 clock quad pump)
     brains (1/4 clock)
+
+    #all chip selects are driven by gpio
 
 
     device addresses
@@ -95,7 +100,7 @@ module tt_um_triple_t_devEclipse2 (
     0100 : end chipset work (pop stack)
     1001 : hold until ospi/ ospi state machine finishes current job (can be read, write or refresh)
     1110 : ospi refresh
-    1111 : begin chipset work
+    1111 : free space
 
     1 param (some of them can be intercepted by the bridge chipset)
     *remember chip select is driven separately as any normal gpio event
@@ -122,21 +127,29 @@ module tt_um_triple_t_devEclipse2 (
         1111 : qspi 1   transmit data
     1100 : hold 4 trits as extended memory address for ospi psram read (lsb is use mask bit)
     1101 : read staging buffer as commands starting from index
-    1110 : set pin modes
+    1110 : set pin modes (this takes priority over pin read/set stuff)
             0000: uio 7:0 to ospi
             0001: uio 7:0 to 2 x qspi
             0010: uio 7:0 : qspi 1 active, qspi 0 (uio 3:0) used as gpio
             0011: uio 7:0 : qspi 0 active, qspi 1 (uio 7:4) used as gpio
-            010x: ui_1 switch between gpio input and bus_data_in_0 (which directly feeds 8bit bus data into staging buffer) (x = 0 : gpio inout, x = 1 : bus data in )
-            011x: ui_2 switch between gpio input and bus_data_in_1
-            100x: ui_3 switch between gpio input and bus_data_in_2
-            101x: ui_4 switch between gpio input and bus_data_in_3
-            101x: ui_5 switch between gpio input and bus_data_ready (when ui_5 is high and it's mode is bus data ready, ui_1-4 input data is dropped inside staging buffer)
-            110x: ui_6 switch between spi1 miso  and bus_data_addr (when ui_6 is high and it's mode is bus data addr, ui_1-4 input data acts as staging buffer address for next input data to drop inside)
-                for this input system, when the data finishes writing to staging buffer, bus data ready must fall low and go back up before it is latched again
-                combined with the allowed reading of ui_in in any mode, a software handshake can be designed
-            111x: uo_0 switch between gpio output and spi1 mosi
-    1111 : free space
+            010x: bank switch between gpio input and bus inputs 
+                    bank switch:
+                    ui_1 switch between gpio input and bus_data_in_0 (which directly feeds 4 bit bus data into staging buffer) (x = 0 : gpio inout, x = 1 : bus data in )
+                    ui_2 switch between gpio input and bus_data_in_1 
+                    ui_3 switch between gpio input and bus_data_in_2
+                    ui_4 switch between gpio input and bus_data_in_3
+                    ui_5 switch between gpio input and bus_data_ready (when ui_5 is high and it's mode is bus data ready, ui_1-4 input data is dropped inside staging buffer)
+                    ui_6 switch between spi1 miso  and bus_data_addr (when ui_6 is high and it's mode is bus data addr, ui_1-4 input data acts as staging buffer address for next input data to drop inside)
+                    for this input system, when the data finishes writing to staging buffer, bus data ready must fall low and go back up before it is latched again
+                    combined with the allowed reading of ui_in in any mode, a software handshake can be designed
+                    the 4 bit feed needs to be properly expanded into 16 bit, with each valid transaction filling it up slightly, filling it 4 bits at a time
+                    every time the bank switches, the counter resets to 0
+                    stall bridge for 1 clock while this executes
+            011x: uo_7 switch between gpio output and spi1 mosi
+            100x: uo_1 switch between gpio output and dedicated octalram chip select
+            101x: uo_0 switch between clk/4 and gpio output
+            110x: uio 7:0 : qspi 1 active, qspi 0 (uio 3:0) used as bus_data_in_4-7 (doubles the data bus! (in exchange for 1 less device))
+    1111 : begin chipset work (pc incremented and sent to 0th register with another operation beforehand), source pc from param 1
 
 
     2 param
@@ -157,7 +170,8 @@ module tt_um_triple_t_devEclipse2 (
     1001 : memory read from addess, param 2 : save to buffer index (6 bytes,aka 2x12 trits)
     1010 : pin read/set, param 1: pin index, param 2: 1 trit address to save result/read from, lsb: read/set 
             since its 24 pins with 8 dedicated inputs and outputs, they drop into 16 perfectly (ui_in can be read perfectly even if it's mode is not actively set )
-    1011 : spi device read data to staging buffer (3 bit address, lsb is unused),  4 bit staging buffer address
+            use pin set on uio[i] sets uio_oe[i] = 1 (output) and writes the bit; pin read on uio[i] sets uio_oe[i] = 0 (input) first
+    1011 : spi device read data to staging buffer (3 bit address, lsb is non blocking/ blocking transmit),  4 bit staging buffer address
     1110 : memory write to address (param 1 is register id of write address), (param2 is 4 bit staging buffer address)
 
     3 param
