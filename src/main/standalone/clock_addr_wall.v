@@ -13,7 +13,7 @@ module clock_addr_wall (
 
     // Clean Synchronized Clocks / Resets / Handshakes
     output wire        sys_rst_n,       // Async-assert, sync-deassert reset
-    output wire        core_ce,         // quartered clock frequency (25% duty cycle)
+    // output wire        core_ce,         // quartered clock frequency (25% duty cycle)
     output wire        clk_div4,        // 50% duty-cycle 12.5 MHz square wave (uo_0 , for the octalram's benefit)
     output wire        pure_if_mode,    // Synchronized ui_0
     output wire        host_hsk_sync,   // Synchronized ui_1 level (4-phase handshake)
@@ -28,7 +28,10 @@ module clock_addr_wall (
 
     output wire [19:0] bin_addr_20b,    // Raw 12-trit -> 20-bit unsigned binary (0..531440)
     output wire [23:0] psram_addr_24b,  // Linear 16-trit (base*81 + offset)[23:0]
-    output reg  [23:0] flash_addr_24b   // Stride-shifted 24-bit SPI 0 Flash byte address
+    output reg  [23:0] flash_addr_24b,  // Stride-shifted 24-bit SPI 0 Flash byte address
+
+    output wire core_ce_brains, // quartered clock frequency (25% duty cycle)
+    output wire core_ce_bridge // safetied
 );
 
     //local synchronous reset provider
@@ -41,13 +44,27 @@ module clock_addr_wall (
 
     //clock divider
     reg [1:0] div_cnt;
-    always @(posedge clk or negedge sys_rst_n) begin
+    always @(posedge clk) begin
         if (!sys_rst_n) div_cnt <= 2'd0;
         else            div_cnt <= div_cnt + 2'd1;
     end
-    assign core_ce  = (div_cnt == 2'd3);
     assign clk_div4 = div_cnt[1];
 
+    (* keep = "true" *) reg core_ce_brains_r;
+    (* keep = "true" *) reg core_ce_bridge_r;
+
+    always @(posedge clk) begin
+        if (!sys_rst_n) begin
+            core_ce_brains_r <= 1'b0;
+            core_ce_bridge_r <= 1'b0;
+        end else begin
+            core_ce_brains_r <= (div_cnt == 2'd2);
+            core_ce_bridge_r <= (div_cnt == 2'd2);
+        end
+    end
+
+    assign core_ce_brains = core_ce_brains_r;
+    assign core_ce_bridge = core_ce_bridge_r;
 
 
     //synced samplers
@@ -55,7 +72,7 @@ module clock_addr_wall (
     reg [1:0] sync_ui1;
     reg [2:0] sync_ui5;
 
-    always @(posedge clk or negedge sys_rst_n) begin
+    always @(posedge clk) begin
         if (!sys_rst_n) begin
             sync_ui0 <= 2'b00;
             sync_ui1 <= 2'b00;
@@ -109,10 +126,10 @@ module clock_addr_wall (
 
 //latching larger 12 trits means leaner and meaner linear memory read operations
     reg [19:0] psram_base_bin20;
-    always @(posedge clk or negedge sys_rst_n) begin
+    always @(posedge clk) begin
         if (!sys_rst_n)
             psram_base_bin20 <= 20'd0;
-        else if (core_ce && latch_psram_base)
+        else if (core_ce_bridge && latch_psram_base)
             psram_base_bin20 <= bin_addr_20b;
     end
 

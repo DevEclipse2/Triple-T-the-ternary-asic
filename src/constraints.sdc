@@ -36,9 +36,13 @@ set bridge_wall_dst [get_cells -quiet -filter "ref_name =~ *dff*" {
 
 set wall_base_src [get_cells -quiet -filter "ref_name =~ *dff*" {*psram_base_bin20*}]
 
+set sys_rst_ff [get_cells -quiet -filter "ref_name =~ *dff*" {*sys_rst_n*}]
 
 puts "MCP DEBUG: brains_ffs=[llength $brains_ffs], bridge_cmd_src=[llength $bridge_cmd_src], bridge_wall_dst=[llength $bridge_wall_dst]"
 
+if {[llength $sys_rst_ff] > 0} {
+    set_false_path -from $sys_rst_ff
+}
 
 if {[llength $wall_base_src] > 0 && [llength $bridge_wall_dst] > 0} {
     set_multicycle_path 4 -setup -from $wall_base_src -to $bridge_wall_dst

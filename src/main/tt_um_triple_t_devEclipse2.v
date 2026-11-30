@@ -161,7 +161,7 @@ module tt_um_triple_t_devEclipse2 (
     // -------------------------------------------------------------------------
     // Component 1: Clock, Reset, CDC, & Zero-FF Address Wall
     // -------------------------------------------------------------------------
-    wire        sys_rst_n, core_ce, clk_div4;
+    wire        sys_rst_n, clk_div4;
     wire        pure_if_mode, host_hsk_sync, bus_rdy_sync, bus_rdy_rise;
     wire        latch_psram_base;
     wire [2:0]  meta_stride;
@@ -171,6 +171,8 @@ module tt_um_triple_t_devEclipse2 (
     wire [23:0] sb_rd_12t_data_a, sb_rd_12t_data_b;
     wire [7:0]  sb_rd_4t_data;
 
+    wire core_ce_brain;
+    wire core_ce_bridge;
     clock_addr_wall u_wall (
         .clk              (clk),
         .rst_n            (rst_n),
@@ -178,7 +180,6 @@ module tt_um_triple_t_devEclipse2 (
         .ui1_raw          (ui_in[1]),
         .ui5_raw          (ui_in[5]),
         .sys_rst_n        (sys_rst_n),
-        .core_ce          (core_ce),
         .clk_div4         (clk_div4),
         .pure_if_mode     (pure_if_mode),
         .host_hsk_sync    (host_hsk_sync),
@@ -190,7 +191,9 @@ module tt_um_triple_t_devEclipse2 (
         .flash_stride     (meta_stride),
         .bin_addr_20b     (bin_addr_20b),
         .psram_addr_24b   (psram_addr_24b),
-        .flash_addr_24b   (flash_addr_24b)
+        .flash_addr_24b   (flash_addr_24b),
+        .core_ce_brains(core_ce_brain),
+        .core_ce_bridge(core_ce_bridge)
     );
 
     // -------------------------------------------------------------------------
@@ -337,7 +340,7 @@ module tt_um_triple_t_devEclipse2 (
     chipset_bridge u_bridge (
         .clk               (clk),
         .rst_n             (sys_rst_n),
-        .core_ce           (core_ce),
+        .core_ce           (core_ce_bridge),
         .pure_if_mode      (pure_if_mode),
         .host_hsk_sync     (host_hsk_sync),
         .pif_uio_in        (uio_in),
@@ -420,7 +423,7 @@ module tt_um_triple_t_devEclipse2 (
     brains u_brains (
         .clk                        (clk),
         .rst_n                      (sys_rst_n),
-        .core_ce                    (core_ce),
+        .core_ce                    (core_ce_brain),
         .cmd                        (br_cmd),
         .param_0                    (br_p0),
         .param_1                    (br_p1),
