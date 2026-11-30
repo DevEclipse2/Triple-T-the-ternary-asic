@@ -24,7 +24,6 @@ project:
     - "main/standalone/pin_gpio_mux.v"
     - "main/standalone/chipset_bridge.v"
     - "main/standalone/clock_addr_wall.v"
-    - "main/standalone/pin_gpio_mux.v"
     - "main/standalone/serial_io_engine.v"
     - "main/standalone/spi_flash_ctrl.v"
     - "main/thread/ternary_pc_12t.v"
