@@ -1,13 +1,13 @@
 create_clock [get_ports clk] -name clk -period 20.0
-set_input_delay 2.0 -clock clk [all_inputs]
+set_input_delay 2.0 -clock clk [remove_from_collection [all_inputs] [get_ports clk]]
 set_output_delay 2.0 -clock clk [all_outputs]
 set_false_path -from [get_ports rst_n]
 
-# Match all flattened brains registers (have u_brains. prefix from SYNTH_AUTONAME)
-set brains_ffs [get_cells -quiet -filter "is_sequential==true" u_brains*]
+# Match all flattened brains flip-flops (ref_name =~ *dff* filters out buffers/gates)
+set brains_ffs [get_cells -quiet -filter "ref_name =~ *dff*" u_brains*]
 
-# Match all core_ce-sampled destination FFs in bridge & clock_addr_wall
-set bridge_wall_dst [get_cells -quiet -filter "is_sequential==true" {
+# Match all core_ce-sampled destination flip-flops in bridge & clock_addr_wall
+set bridge_wall_dst [get_cells -quiet -filter "ref_name =~ *dff*" {
     *flash_jump_addr*
     *opi_addr*
     *psram_base_bin20*
