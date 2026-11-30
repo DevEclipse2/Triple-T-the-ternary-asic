@@ -8,7 +8,13 @@ TOPLEVEL_LANG ?= verilog
 SRC_DIR = $(PWD)/../src
 PROJECT_SOURCES = \
 	main/tt_um_triple_t_devEclipse2.v \
-	main/standalone/dummy_cpu.v\
+	main/standalone/brains.v\
+	main/standalone/chipset_bridge.v\
+	main/standalone/clock_addr_wall.v\
+	main/standalone/pin_gpio_mux.v\
+	main/standalone/serial_io_engine.v\
+	main/standalone/spi_flash_ctrl.v\
+	main/alu/native_wrapper_sim.v\
 	main/standalone/octalram_opi_ctrl.v
 	
 ifneq ($(GATES),yes)
