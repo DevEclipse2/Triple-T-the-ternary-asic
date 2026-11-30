@@ -1,5 +1,5 @@
 create_clock [get_ports clk] -name clk -period 20.0
-set_input_delay 2.0 -clock clk [remove_from_collection [all_inputs] [get_ports clk]]
+set_input_delay 2.0 -clock clk [get_ports {ui_in* uio_in* ena rst_n}]
 set_output_delay 2.0 -clock clk [all_outputs]
 set_false_path -from [get_ports rst_n]
 
