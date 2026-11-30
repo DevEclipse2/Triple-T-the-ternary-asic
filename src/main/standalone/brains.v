@@ -17,6 +17,7 @@ module brains(
     output wire [1:0]  sb_rd_1t_data,
 
     // Bridge Sideband Write & PC Hooks (committed strictly on core_ce)
+    input  wire        sb_wr_12t_en,
     input  wire [3:0]  sb_wr_12t_addr,
     input  wire [23:0] sb_wr_12t_data,
     input  wire        sb_wr_1t_en,
