@@ -1,5 +1,4 @@
 `default_nettype none
-(* keep_hierarchy *)
 module brains(
     input wire clk,
     input wire rst_n,
