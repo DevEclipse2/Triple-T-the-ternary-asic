@@ -33,8 +33,17 @@ set bridge_wall_dst [get_cells -quiet -filter "ref_name =~ *dff*" {
     *opi_wdata*
 }]
 
+
+set wall_base_src [get_cells -quiet -filter "ref_name =~ *dff*" {*psram_base_bin20*}]
+
+
 puts "MCP DEBUG: brains_ffs=[llength $brains_ffs], bridge_cmd_src=[llength $bridge_cmd_src], bridge_wall_dst=[llength $bridge_wall_dst]"
 
+
+if {[llength $wall_base_src] > 0 && [llength $bridge_wall_dst] > 0} {
+    set_multicycle_path 4 -setup -from $wall_base_src -to $bridge_wall_dst
+    set_multicycle_path 3 -hold  -from $wall_base_src -to $bridge_wall_dst
+}
 # Brains internal 12.5 MHz (4-cycle) paths
 if {[llength $brains_ffs] > 0} {
     set_multicycle_path 4 -setup -from $brains_ffs -to $brains_ffs
