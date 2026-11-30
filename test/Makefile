@@ -16,7 +16,15 @@ PROJECT_SOURCES = \
 	main/standalone/spi_flash_ctrl.v\
 	main/alu/native_wrapper_sim.v\
 	main/standalone/octalram_opi_ctrl.v\
-	main/thread/ternary_pc_12t.v
+	main/thread/ternary_pc_12t.v\
+	main/alu/simulated/bt_add_4t.v \
+	main/alu/simulated/bt_add3_4t.v \
+	main/alu/simulated/bt_fa_1t.v \
+	main/alu/simulated/bt_fa3_1t.v \
+	main/alu/simulated/bt_mul_4t.v \
+	main/alu/simulated/tritwise_1.v \
+	main/alu/simulated/tritwise_2.v \
+	main/alu/simulated/tritwise_3.v 
 	
 ifneq ($(GATES),yes)
 

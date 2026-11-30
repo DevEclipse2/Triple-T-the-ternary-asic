@@ -462,8 +462,8 @@ module tt_um_triple_t_devEclipse2 (
 
     native_wrapper_sim u_alu (
         .active_cmd_t0                (alu_command),
-        .tritwise_command           (tritwise_command),
-        .tritshift_tritwise_command (tritshift_tritwise_command),
+        .tritwise_control_0           (tritwise_command),
+        .shift_control_0 (tritshift_tritwise_command),
         .trit4_in_a_0                   (alu_t4_a),
         .trit4_in_b_0                   (alu_t4_b),
         .trit4_in_c_0                   (alu_t4_c),
@@ -473,6 +473,23 @@ module tt_um_triple_t_devEclipse2 (
         .trit4_out_cout_0                   (alu_t1_o),
         .multiplier_out_0             (alu_multiply_o)
     );
+
+    /*module native_wrapper_sim (
+    // inout  wire        VDD_1V65,
+    input  wire [2:0]  active_cmd_t0,
+
+    // Thread 0
+    input  wire [7:0]  trit4_in_a_0,
+    input  wire [7:0]  trit4_in_b_0,
+    input  wire [7:0]  trit4_in_c_0,
+    input  wire [2:0]  tritwise_control_0,
+    input  wire [2:0]  shift_control_0,
+    input  wire [1:0]  trit4_in_cin_0,
+    input  wire [1:0]  trit1_in_b_0,
+    output wire [7:0]  trit4_out_0,
+    output wire [1:0]  trit4_out_cout_0,
+    output wire [15:0] multiplier_out_0
+);*/
 
     wire _unused = &{ena, bin_addr_20b, opi_dqsm_out, opi_dqsm_oe, s1_mosi_oe, 1'b0};
 
