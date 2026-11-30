@@ -74,7 +74,7 @@
 
   "//": "own testing",
   "SYNTH_STRATEGY": "AREA 2",
-  "SYNTH_MAX_FANOUT": 10,
+  "SYNTH_MAX_FANOUT": 16,
   "SYNTH_CLOCK_GATING": true,
   "PL_TIME_DRIVEN": true,
   "PL_ROUTABILITY_DRIVEN": true,
