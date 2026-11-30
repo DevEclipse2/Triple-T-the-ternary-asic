@@ -1,5 +1,5 @@
 `default_nettype none
-
+(* keep_hierarchy *)
 
 //separates clock domains, and does some conversion on the side
 //basically blackwall

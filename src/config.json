@@ -85,6 +85,7 @@
     "gf180mcu_fd_sc_mcu7t5v0__clkbuf_4",
     "gf180mcu_fd_sc_mcu7t5v0__clkbuf_8"
   ],
+"SYNTH_AUTONAME": true,
 "GRT_ADJUSTMENT": 0.20,
 "GRT_OVERFLOW_ITERS": 100,
 "RUN_POST_GRT_DESIGN_REPAIR": true,
