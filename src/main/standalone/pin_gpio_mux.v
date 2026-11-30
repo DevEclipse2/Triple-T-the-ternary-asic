@@ -124,7 +124,6 @@ module pin_gpio_mux (
     reg [11:0] bus_pack_reg;  //store first 12 bits (or 8 bits in 8b mode)
     reg        bus_ack_r;     //hold high after latch until bus_rdy_sync drops low
 
-    wire bus_8b_mode = (uio_mode == 3'd4);
 
     // -------------------------------------------------------------------------
     // Mode Update, GPIO R/W, and 4b/8b Parallel Bus Packer (Synchronous Reset)

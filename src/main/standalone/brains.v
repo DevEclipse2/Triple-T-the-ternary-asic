@@ -53,11 +53,6 @@ module brains(
     input wire [1:0] alu_t1_o,
     input wire [15:0] alu_multiply_o,
 
-    output wire [23:0] pc_out,
-    output wire        pc_overflow,
-    output wire        reg_overflow,
-    output wire [3:0]  offending_id
-
 );
     reg [7:0] sp0_trib0, sp0_trib1, sp0_trib2;
 
@@ -91,10 +86,9 @@ module brains(
         .r_enable   (1'b1),
         .w_data     (pc_w_data),
         .r_data     (pc_r_data),
-        .overflow   (pc_overflow)
+        .overflow   ()
     );
 
-    assign pc_out = pc_r_data;
 
     // Addr 6..14: General-Purpose 12-Trit Registers
     reg [23:0] gp_reg_6,  gp_reg_7,  gp_reg_8;
@@ -125,12 +119,7 @@ module brains(
     reg [23:0] tmp_12t_lat;
     reg [7:0]  alu_res_4t_lat;
     reg [1:0]  alu_res_1t_lat;
-    reg        reg_ovf_r;
-    reg [3:0]  offending_id_r;
     reg        do_housekeeping;
-
-    assign reg_overflow = reg_ovf_r;
-    assign offending_id = offending_id_r;
 
     // -------------------------------------------------------------------------
     // Masking & Register Read Functions
@@ -601,8 +590,6 @@ module brains(
             pc_inc_enable              <= 1'b0;
             pc_w_enable                <= 1'b0;
             pc_w_data                  <= 24'hAAAAAA;
-            reg_ovf_r                  <= 1'b0;
-            offending_id_r             <= 4'd0;
             carry_reg                  <= 2'b10;
             mac_carry                  <= 2'b10;
             alias_addr_12t             <= 4'd15;
@@ -633,7 +620,6 @@ module brains(
             cmd_done        <= 1'b0;
             pc_inc_enable   <= 1'b0;
             pc_w_enable     <= 1'b0;
-            reg_ovf_r       <= 1'b0;
             do_housekeeping  = 1'b0;
 
             // -----------------------------------------------------------------
@@ -998,8 +984,6 @@ module brains(
                                     end
                                     4'b1100: begin // Generate Mask into am_buff_12t
                                         if (param_1 == 4'd0) begin
-                                            reg_ovf_r      <= 1'b1;
-                                            offending_id_r <= cmd;
                                         end else begin
                                             am_buff_12t        <= 24'h555555;
                                             mask_12t_singleuse <= ~param_2[1];
