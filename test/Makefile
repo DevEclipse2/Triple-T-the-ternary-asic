@@ -15,7 +15,8 @@ PROJECT_SOURCES = \
 	main/standalone/serial_io_engine.v\
 	main/standalone/spi_flash_ctrl.v\
 	main/alu/native_wrapper_sim.v\
-	main/standalone/octalram_opi_ctrl.v
+	main/standalone/octalram_opi_ctrl.v\
+	main/thread/ternary_pc_12t.v
 	
 ifneq ($(GATES),yes)
 

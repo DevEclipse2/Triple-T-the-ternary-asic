@@ -460,18 +460,18 @@ module tt_um_triple_t_devEclipse2 (
         .alu_multiply_o             (alu_multiply_o)
     );
 
-    ternary_alu u_alu (
-        .alu_command                (alu_command),
+    native_wrapper_sim u_alu (
+        .active_cmd_t0                (alu_command),
         .tritwise_command           (tritwise_command),
         .tritshift_tritwise_command (tritshift_tritwise_command),
-        .alu_t4_a                   (alu_t4_a),
-        .alu_t4_b                   (alu_t4_b),
-        .alu_t4_c                   (alu_t4_c),
-        .alu_t1_a                   (alu_t1_a),
-        .alu_t1_b                   (alu_t1_b),
-        .alu_t4_o                   (alu_t4_o),
-        .alu_t1_o                   (alu_t1_o),
-        .alu_multiply_o             (alu_multiply_o)
+        .trit4_in_a_0                   (alu_t4_a),
+        .trit4_in_b_0                   (alu_t4_b),
+        .trit4_in_c_0                   (alu_t4_c),
+        .trit4_in_cin_0                   (alu_t1_a),
+        .trit1_in_b_0                   (alu_t1_b),
+        .trit4_out_0                   (alu_t4_o),
+        .trit4_out_cout_0                   (alu_t1_o),
+        .multiplier_out_0             (alu_multiply_o)
     );
 
     wire _unused = &{ena, bin_addr_20b, opi_dqsm_out, opi_dqsm_oe, s1_mosi_oe, 1'b0};

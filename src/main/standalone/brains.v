@@ -51,7 +51,7 @@ module brains(
     //results here
     input wire [7:0] alu_t4_o,
     input wire [1:0] alu_t1_o,
-    input wire [15:0] alu_multiply_o,
+    input wire [15:0] alu_multiply_o
 
 );
     reg [7:0] sp0_trib0, sp0_trib1, sp0_trib2;
