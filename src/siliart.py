@@ -21,9 +21,13 @@ PDN_CLEARANCE = 1.0   # Keepout margin on left/right of each Metal4 strap (um)
 # Clear vertical column width = 53.0 - 2.0 - 2*(1.0) = 49.0 um
 CHANNEL_WIDTH = PDN_PITCH_X - PDN_STRAP_W - 2 * PDN_CLEARANCE
 
-# Default pixel pitch for Metal4 (finer than Metal5 due to 0.32 um DRC floor)
-DEFAULT_PITCH_X = 1.20
-DEFAULT_PITCH_Y = 1.20
+# --- Resolution Presets (Fitted to 49.0 um Clear PDN Column Width) ---
+SIZE_PRESETS = {
+    '69px': 0.710,  # 69 px * 0.710 um = 48.99 um (DRC floor: 0.390x0.390 um = 0.1521 um^2 >= 0.144 um^2)
+    '57px': 0.850,  # 57 px * 0.850 um = 48.45 um (fine micro-art & labels with width modulation)
+    '36px': 1.350,  # 36 px * 1.350 um = 48.60 um (standard icon / subtitle resolution)
+    '19px': 2.500,  # 19 px * 2.500 um = 47.50 um (bold banner text & coarse pixel art)
+}
 
 # --- Complete 5x7 Bitmap Font (A-Z, 0-9, Punctuation) ---
 GLYPHS = {
@@ -51,21 +55,36 @@ GLYPHS = {
     '+': [0, 4, 4, 31, 4, 4, 0],       ' ': [0] * 7,
 }
 
-# --- User Layout Configuration ---
-# Each item specifies `rail_col` (which 53 um vertical Metal4 PDN column it sits in: 0, 1, 2...)
-# and `local_y` offset inside that column. X is automatically centered between vertical straps!
-# Format: (text, rail_col, local_y, orientation ('N','S','E','W'), pitch_x, pitch_y)
-TEXT_LABELS = [
-    ('TRIPLE-T THE TERNARY ASIC', 0, 2.0, 'N', 0.95, 1.20),
-    ('2026 : ALPS',     0, 14.0, 'N', 1.20, 1.20),
+# ==============================================================================
+# USER LAYOUT CONFIGURATION
+# ==============================================================================
+
+# 1. Text Placements (supports '69px', '57px', '36px', '19px' + multi-column span)
+# Format: (text, start_col, col_span, local_y, size_preset, orientation ('N','S','E','W'))
+TEXT_PLACEMENTS = [
+    ('TRIPLE-T',        0, 3, 2.0,  '19px', 'N'),  # Bold 17.5 um tall banner spanning 3 columns
+    ('2026 WAITAN'     , 0, 3, 23.0, '36px', 'N'),  # Medium 9.45 um tall subtitle spanning 3 columns
+    ('SETUN-1958',      0, 1, 36.0, '57px', 'N'),  # Fine 5.95 um tall micro-label in col 0
+    ('NIKOLAY X SERGEI',0, 1, 36.0, '69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
+    ('HI VIVIENNE!'    ,6, 1, 126.0,'69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
+    ('LV...'    ,6, 1, 126.0,'69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
+    ('XOXO'    ,6, 1, 126.0,'69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
+    ('WILL YOU BE THE ALICE TO MY JENSEN',6,3, 126.0,'69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
+    ('0XDEADBEEF',      1, 1, 36.0, '69px', 'N'),  # Hidden 4.97 um tall Easter-egg text in col 1
 ]
 
-# Format: (filename, rail_col, local_y, target_px_w, target_px_h, pitch_x, pitch_y, orient, dither, invert)
-# Note: 36 px @ pitch_x=1.20 um = 43.2 um wide -> fits inside the 49.0 um column between vertical M4 straps!
+# 2. Image & Diorama Placements (supports '69px', '57px', '36px', '19px' + multi-column span)
+# Format: (filename, start_col, col_span, local_y, height_px, size_preset, orientation, use_dither, invert)
+# Note: Width in pixels automatically scales to `col_span * preset_cols` (e.g. col_span=3 @ '69px' = 207 px wide!)
 ART_PLACEMENTS = [
-    ('art/infinity_hotel.png', 1, 2.0, 36, 36, DEFAULT_PITCH_X, DEFAULT_PITCH_Y, 'N', True, False),
-    ('art/tigersoul.png', 4, 22.0, 36, 36, DEFAULT_PITCH_X, DEFAULT_PITCH_Y, 'N', True, False),
+    ('approved_01.png', 0, 1, 45.0, 19, '19px', 'N', True, False),  # 19x19 px icon in col 0
+    ('approved_02.png', 1, 1, 45.0, 36, '36px', 'N', True, False),  # 36x36 px icon in col 1
+    ('approved_03.png', 2, 1, 45.0, 57, '57px', 'N', True, False),  # 57x57 px sprite in col 2
+    ('art/tigersoul.png', 2, 1, 45.0, 71, '69px', 'N', True, False),  # 57x57 px sprite in col 2
+    ('art/infinity_hotel.png',     0, 3, 98.0,397, '69px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
 ]
+
+# ==============================================================================
 
 
 def snap(val, grid=MFG_GRID):
@@ -74,6 +93,14 @@ def snap(val, grid=MFG_GRID):
 
 def rect(x, y, w, h):
     return (snap(x), snap(y), snap(x + w), snap(y + h))
+
+
+def resolve_pitch(size_preset):
+    if isinstance(size_preset, (int, float)):
+        return snap(max(SIZE_PRESETS['69px'], float(size_preset)))
+    if size_preset not in SIZE_PRESETS:
+        raise ValueError(f'Unknown size_preset "{size_preset}". Choose from {list(SIZE_PRESETS.keys())}.')
+    return SIZE_PRESETS[size_preset]
 
 
 def transform_coords(dx, dy, w, h, orientation):
@@ -99,33 +126,38 @@ def srgb_to_perceptual_lightness(r_8bit, g_8bit, b_8bit):
     return max(0.0, min(1.0, l_star / 100.0))
 
 
-def channel_center_x(rail_col, item_width_um):
-    """
-    Computes the exact X coordinate inside `rail_col` so `item_width_um` sits centered
-    between the left Metal4 strap [col*53, col*53 + 2] and right strap [(col+1)*53, (col+1)*53 + 2].
-    """
-    if item_width_um > CHANNEL_WIDTH + 1e-6:
-        raise ValueError(
-            f'Item width {item_width_um:.2f} um exceeds clear Metal4 PDN column width {CHANNEL_WIDTH:.2f} um'
+def get_span_geometry(start_col, col_span):
+    """Returns total span bounds and valid clear X intervals between vertical Metal4 PDN straps."""
+    span_left = snap(start_col * PDN_PITCH_X + PDN_STRAP_W + PDN_CLEARANCE)
+    span_right = snap((start_col + col_span) * PDN_PITCH_X - PDN_CLEARANCE)
+    clear_intervals = [
+        (
+            snap((start_col + c) * PDN_PITCH_X + PDN_STRAP_W + PDN_CLEARANCE),
+            snap((start_col + c + 1) * PDN_PITCH_X - PDN_CLEARANCE),
         )
-    channel_left = rail_col * PDN_PITCH_X + PDN_STRAP_W + PDN_CLEARANCE
-    return snap(channel_left + (CHANNEL_WIDTH - item_width_um) / 2.0)
+        for c in range(col_span)
+    ]
+    return span_left, span_right, clear_intervals
+
+
+def in_clear_column(x0, x1, clear_intervals):
+    return any(x0 >= cl - 1e-6 and x1 <= cr + 1e-6 for cl, cr in clear_intervals)
 
 
 def drc_safe_min_width(usable_h):
-    """Enforces both M4.1 (MIN_WIDTH) and M4.3 (MIN_AREA = 0.150 um^2)."""
+    """Enforces both M4.1 (MIN_WIDTH = 0.32 um) and M4.3 (MIN_AREA = 0.150 um^2)."""
     area_floor_w = snap(MIN_AREA / usable_h + MFG_GRID)
     return max(MIN_WIDTH, area_floor_w)
 
 
-def quantize_pixel_geometry(px, py, pitch_x, pitch_y, target_density, use_dither=True):
-    usable_w = snap(pitch_x - MIN_SPACE)
-    usable_h = snap(pitch_y - MIN_SPACE)
+def quantize_pixel_geometry(px, py, pitch, target_density, use_dither=True):
+    usable_w = snap(pitch - MIN_SPACE)
+    usable_h = snap(pitch - MIN_SPACE)
     eff_min_w = drc_safe_min_width(usable_h)
     if usable_w < eff_min_w or usable_h < MIN_WIDTH:
         return [], 0.0
 
-    pixel_area = pitch_x * pitch_y
+    pixel_area = pitch * pitch
     min_density = (eff_min_w * usable_h) / pixel_area
     max_density = (usable_w * usable_h) / pixel_area
 
@@ -140,7 +172,7 @@ def quantize_pixel_geometry(px, py, pitch_x, pitch_y, target_density, use_dither
     desired_total_w = max(eff_min_w, min(usable_w, (target_density * pixel_area) / usable_h))
     snapped_total_w = max(eff_min_w, min(usable_w, snap(desired_total_w, OPTICAL_STEP)))
 
-    # Split into two parallel slotted wires when both wires meet M4.1 + M4.3 area rules
+    # Split into two parallel slotted wires at larger pitches ('36px', '19px') when M4.1 + M4.3 allow
     if snapped_total_w >= (2 * eff_min_w + 0.15) and usable_w >= (2 * eff_min_w + MIN_SPACE):
         w1 = snap(snapped_total_w / 2.0, MFG_GRID)
         w2 = snap(snapped_total_w - w1, MFG_GRID)
@@ -155,23 +187,82 @@ def quantize_pixel_geometry(px, py, pitch_x, pitch_y, target_density, use_dither
     return [rect(px + offset_x, py, snapped_total_w, usable_h)], (snapped_total_w * usable_h) / pixel_area
 
 
+def render_text_placement(text, start_col, col_span, ly, size_preset, orientation='N'):
+    """
+    Renders 5x7 text at any size preset ('69px', '57px', '36px', '19px'), centered across
+    `col_span` PDN columns. If spanning multiple columns, characters that collide with a
+    vertical Metal4 PDN strap are automatically nudged into the next clear column.
+    """
+    pitch = resolve_pitch(size_preset)
+    usable_w = snap(pitch - MIN_SPACE)
+    usable_h = snap(pitch - MIN_SPACE)
+    if usable_w * usable_h < MIN_AREA:
+        raise ValueError(f'Text pixel area {usable_w * usable_h:.4f} um^2 violates M4.3 ({MIN_AREA} um^2).')
+
+    span_left, span_right, clear_intervals = get_span_geometry(start_col, col_span)
+    total_span_w = span_right - span_left
+
+    text_len = len(text)
+    grid_w_px = (6 * text_len - 1) if orientation in ('N', 'S') else 7
+    total_text_w = grid_w_px * pitch
+
+    if col_span == 1 and total_text_w > total_span_w + 1e-6:
+        raise ValueError(
+            f'Text "{text}" ({total_text_w:.2f} um) exceeds 1-column clear width ({total_span_w:.2f} um) '
+            f'at {size_preset}. Increase col_span or pick a smaller size preset.'
+        )
+
+    lx = snap(span_left + max(0.0, (total_span_w - total_text_w) / 2.0))
+    char_advance = snap(6 * pitch)
+
+    rects = []
+    nudge_x = 0.0
+    for idx, ch in enumerate(text.upper()):
+        bitmap = GLYPHS.get(ch, GLYPHS[' '])
+        gx = snap(lx + nudge_x + (idx * char_advance if orientation in ('N', 'S') else 0))
+        gy = snap(ly + (idx * char_advance if orientation in ('E', 'W') else 0))
+
+        # Check character bounding box; if it hits a PDN strap in multi-column mode, jump to next column
+        char_w_um = (5 if orientation in ('N', 'S') else 7) * pitch - MIN_SPACE
+        if not in_clear_column(gx, snap(gx + char_w_um), clear_intervals):
+            next_cols = [cl for cl, _ in clear_intervals if cl > gx]
+            if not next_cols:
+                raise ValueError(f'Text "{text}" overflowed col_span={col_span} at "{ch}".')
+            jump = snap(next_cols[0] - gx)
+            nudge_x = snap(nudge_x + jump)
+            gx = snap(gx + jump)
+
+        for row, bits in enumerate(bitmap):
+            for col in range(5):
+                if bits & (16 >> col):
+                    px, py = transform_coords(col, 6 - row, 5, 7, orientation)
+                    rects.append(rect(gx + px * pitch, gy + py * pitch, usable_w, usable_h))
+    return rects
 
 
-def render_image_in_m4_column(path, rail_col, ly, target_px_w, target_px_h,
-                              pitch_x, pitch_y, orientation='N', use_dither=True, invert=False):
-    pitch_x = snap(max(0.75, pitch_x))
-    pitch_y = snap(max(0.75, pitch_y))
-    usable_w = snap(pitch_x - MIN_SPACE)
-    usable_h = snap(pitch_y - MIN_SPACE)
-    max_density = (usable_w * usable_h) / (pitch_x * pitch_y)
+def render_art_placement(path, start_col, col_span, ly, height_px, size_preset,
+                         orientation='N', use_dither=True, invert=False):
+    """
+    Renders an image or panoramic diorama at '69px', '57px', '36px', or '19px' pitch across
+    `col_span` PDN columns, automatically notching out vertical Metal4 PDN strap corridors.
+    """
+    pitch = resolve_pitch(size_preset)
+    usable_w = snap(pitch - MIN_SPACE)
+    usable_h = snap(pitch - MIN_SPACE)
+    max_density = (usable_w * usable_h) / (pitch * pitch)
+
+    span_left, span_right, clear_intervals = get_span_geometry(start_col, col_span)
+    total_w_um = span_right - span_left
+
+    target_w_px = max(1, int(total_w_um // pitch))
+    target_h_px = max(1, int(height_px))
 
     with Image.open(path) as img:
         rgba = img.convert('RGBA')
-        rgba.thumbnail((target_px_w, target_px_h), Image.Resampling.LANCZOS)
+        rgba = rgba.resize((target_w_px, target_h_px), Image.Resampling.LANCZOS)
 
     w, h = rgba.size
-    out_w = w if orientation in ('N', 'S') else h
-    lx = channel_center_x(rail_col, out_w * pitch_x)
+    lx = snap(span_left + (total_w_um - w * pitch) / 2.0)
 
     grid = [[0.0] * w for _ in range(h)]
     active = [[False] * w for _ in range(h)]
@@ -182,6 +273,12 @@ def render_image_in_m4_column(path, rail_col, ly, target_px_w, target_px_h,
             alpha = a / 255.0
             if alpha < 0.15:
                 continue
+            tx, ty = transform_coords(x, h - 1 - y, w, h, orientation)
+            px0 = snap(lx + tx * pitch)
+            px1 = snap(px0 + usable_w)
+            if not in_clear_column(px0, px1, clear_intervals):
+                continue
+
             perceptual = srgb_to_perceptual_lightness(r, g, b)
             if invert:
                 perceptual = 1.0 - perceptual
@@ -199,7 +296,7 @@ def render_image_in_m4_column(path, rail_col, ly, target_px_w, target_px_h,
             target = max(0.0, min(max_density, grid[y][x]))
             tx, ty = transform_coords(x, h - 1 - y, w, h, orientation)
             rects, actual = quantize_pixel_geometry(
-                lx + tx * pitch_x, ly + ty * pitch_y, pitch_x, pitch_y, target, use_dither=use_dither
+                lx + tx * pitch, ly + ty * pitch, pitch, target, use_dither=use_dither
             )
             shapes.extend(rects)
 
@@ -220,45 +317,44 @@ def render_image_in_m4_column(path, rail_col, ly, target_px_w, target_px_h,
     return shapes
 
 
+def check_no_overlap(new_rects, existing_rects, label=''):
+    if not new_rects or not existing_rects:
+        return
+    nl = min(r[0] for r in new_rects) - MIN_SPACE
+    nb = min(r[1] for r in new_rects) - MIN_SPACE
+    nr = max(r[2] for r in new_rects) + MIN_SPACE
+    nt = max(r[3] for r in new_rects) + MIN_SPACE
+
+    for el, eb, er, et in existing_rects:
+        if nl < er and nr > el and nb < et and nt > eb:
+            raise ValueError(f'Placement collision detected for "{label}"—adjust its local_y or start_col.')
+
+
 def build_geometry(assets_dir):
     shapes = []
     max_col = 0
 
-    for text, rail_col, ly, orient, pitch_x, pitch_y in TEXT_LABELS:
-        max_col = max(max_col, rail_col)
-        pitch_x = snap(max(0.75, pitch_x))
-        pitch_y = snap(max(0.75, pitch_y))
-        usable_w = snap(pitch_x - MIN_SPACE)
-        usable_h = snap(pitch_y - MIN_SPACE)
+    for text, start_col, col_span, ly, size_preset, orient in TEXT_PLACEMENTS:
+        max_col = max(max_col, start_col + col_span - 1)
+        new_rects = render_text_placement(text, start_col, col_span, ly, size_preset, orientation=orient)
+        check_no_overlap(new_rects, shapes, label=text)
+        shapes.extend(new_rects)
 
-        text_cols_px = (6 * len(text) - 1) if orient in ('N', 'S') else 7
-        lx = channel_center_x(rail_col, text_cols_px * pitch_x)
-        char_advance = snap(6 * (pitch_x if orient in ('N', 'S') else pitch_y))
-
-        for idx, ch in enumerate(text.upper()):
-            bitmap = GLYPHS.get(ch, GLYPHS[' '])
-            gx = lx + (idx * char_advance if orient in ('N', 'S') else 0)
-            gy = ly + (idx * char_advance if orient in ('E', 'W') else 0)
-            for row, bits in enumerate(bitmap):
-                for col in range(5):
-                    if bits & (16 >> col):
-                        px, py = transform_coords(col, 6 - row, 5, 7, orient)
-                        shapes.append(rect(gx + px * pitch_x, gy + py * pitch_y, usable_w, usable_h))
-
-    for fname, rail_col, ly, tpw, tph, px, py, orient, use_dither, invert in ART_PLACEMENTS:
-        max_col = max(max_col, rail_col)
+    for fname, start_col, col_span, ly, h_px, size_preset, orient, use_dither, invert in ART_PLACEMENTS:
+        max_col = max(max_col, start_col + col_span - 1)
         img_path = assets_dir / fname
         if not img_path.exists():
             print(f'[WARN] Skipping missing image: {img_path}')
             continue
-        shapes.extend(
-            render_image_in_m4_column(
-                img_path, rail_col, ly, tpw, tph, px, py, orientation=orient, use_dither=use_dither, invert=invert
-            )
+        new_rects = render_art_placement(
+            img_path, start_col, col_span, ly, h_px, size_preset,
+            orientation=orient, use_dither=use_dither, invert=invert
         )
+        check_no_overlap(new_rects, shapes, label=fname)
+        shapes.extend(new_rects)
 
     if not shapes:
-        raise SystemExit('No geometry generated.')
+        raise SystemExit('No geometry generated. Check your text placements or image paths.')
 
     min_y = min(r[1] for r in shapes)
     shift_y = snap(2.0 - min_y)
@@ -304,7 +400,7 @@ def write_m4_slotted_lef(lef_path, macro_name, width, height, num_cols):
     lef_path.write_text(lef_content)
 
 
-def render_preview_png(png_path, shapes, width, height, num_cols, px_per_um=24):
+def render_preview_png(png_path, shapes, width, height, num_cols, px_per_um=32):
     """Renders the Metal4 silicon art alongside the simulated vertical Metal4 PDN power straps."""
     img_w = max(64, int(round(width * px_per_um)))
     img_h = max(64, int(round(height * px_per_um)))
@@ -312,19 +408,16 @@ def render_preview_png(png_path, shapes, width, height, num_cols, px_per_um=24):
     img = Image.new('RGB', (img_w, img_h), (18, 24, 36))
     draw = ImageDraw.Draw(img)
 
-    # Simulated vertical Metal4 PDN power straps (amber/gold)
     for col in range(num_cols + 1):
         rail_l = col * PDN_PITCH_X
         rail_r = rail_l + PDN_STRAP_W
         draw.rectangle([rail_l * px_per_um, 0, rail_r * px_per_um, img_h], fill=(180, 120, 40))
 
-        # LEF OBS column boundary (cyan outline)
         if col < num_cols:
             ch_l = rail_r + PDN_CLEARANCE
             ch_r = (col + 1) * PDN_PITCH_X - PDN_CLEARANCE
             draw.rectangle([ch_l * px_per_um, 1, ch_r * px_per_um, img_h - 2], outline=(0, 200, 240), width=1)
 
-    # Generated Metal4 artwork polygons
     for l, b, r, t in shapes:
         draw.rectangle(
             [l * px_per_um, (height - t) * px_per_um, r * px_per_um, (height - b) * px_per_um],
@@ -335,13 +428,13 @@ def render_preview_png(png_path, shapes, width, height, num_cols, px_per_um=24):
 
 
 def main():
-    parser = argparse.ArgumentParser(description='Metal4 PDN-aligned pre-PnR silicon art GDS, LEF, and PNG generator')
+    parser = argparse.ArgumentParser(description='Metal4 PDN-aligned pre-PnR silicon art & text generator')
     parser.add_argument('--name', default='silicon_art_macro_m4', help='Macro cell name')
     parser.add_argument('--assets', type=Path, default=Path(__file__).resolve().parents[1] / 'artwork')
     parser.add_argument('--out-dir', type=Path, default=Path('build_art'))
     parser.add_argument('--pdn-offset-x', type=float, default=14.0,
                         help='X coordinate of the first vertical Metal4 PDN strap in your floorplan (um)')
-    parser.add_argument('--px-per-um', type=int, default=24)
+    parser.add_argument('--px-per-um', type=int, default=32, help='Preview PNG resolution (32+ recommended for 69px)')
     args = parser.parse_args()
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
