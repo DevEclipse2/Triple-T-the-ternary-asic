@@ -82,7 +82,7 @@ TEXT_PLACEMENTS = [
 # Note: Width in pixels automatically scales to `col_span * preset_cols` (e.g. col_span=3 @ '69px' = 207 px wide!)
 ART_PLACEMENTS = [
     #('approved_01.png', 0, 1, 45.0, 19, '19px', 'N', True, False),  # 19x19 px icon in col 0
-    ('me.png'               ,12, 5,60.0, 228, '57px', 'N', True, False),  # 36x36 px icon in col 1
+    ('me.png'               , 7, 5,20.0, 228, '57px', 'N', True, False),  # 36x36 px icon in col 1
     ('infinity_hotel.png'   ,17, 1, 20.0,397, '69px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
     ('cmp.png'              ,17, 1,420.0, 69, '69px', 'N', True, False),  # 36x36 px icon in col 1
     ('glucose.png'          ,17, 1,500.0, 69, '69px', 'N', True, False),  # 36x36 px icon in col 1
