@@ -62,17 +62,17 @@ GLYPHS = {
 # 1. Text Placements (supports '69px', '57px', '36px', '19px' + multi-column span)
 # Format: (text, start_col, col_span, local_y, size_preset, orientation ('N','S','E','W'))
 TEXT_PLACEMENTS = [
-    ('TRIPLE-T',        0, 3, 2.0,  '19px', 'N'),  # Bold 17.5 um tall banner spanning 3 columns
-    ('2026 WAITAN'     , 0, 3, 23.0, '36px', 'N'),  # Medium 9.45 um tall subtitle spanning 3 columns
-    ('SETUN1958',      0, 1, 36.0, '57px', 'N'),  # Fine 5.95 um tall micro-label in col 0
-    ('NIKOLAY',0, 1, 36.0, '57px', 'N'),  # Fine 5.95 um tall micro-label in col 0
-    (' X ',0, 2, 36.0, '19px', 'N'),  # Fine 5.95 um tall micro-label in col 0
-    ('SERGEI',0, 3, 36.0, '57px', 'N'),  # Fine 5.95 um tall micro-label in col 0
-    ('HI VIVIENNE!'    ,6, 1, 126.0,'69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
-    ('LV...'    ,6, 1, 126.0,'69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
-    ('XOXO'    ,6, 1, 126.0,'69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
+    ('TRIPLE-T'         , 0, 3, 2.0,  '19px', 'N'),  # Bold 17.5 um tall banner spanning 3 columns
+    ('2026 WAITAN'      , 0, 3, 23.0, '36px', 'N'),  # Medium 9.45 um tall subtitle spanning 3 columns
+    ('SETUN1958'        , 0, 1, 47.0, '57px', 'N'),  # Fine 5.95 um tall micro-label in col 0
+    ('NIKOLAY'          , 1, 1, 36.0, '57px', 'N'),  # Fine 5.95 um tall micro-label in col 0
+    (' X '              , 2, 1, 36.0, '19px', 'N'),  # Fine 5.95 um tall micro-label in col 0
+    ('SERGEI'           , 3, 1, 36.0, '57px', 'N'),  # Fine 5.95 um tall micro-label in col 0
+    ('HI VIVIENNE!'     , 6, 1, 126.0,'69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
+    ('LV...'            , 6, 1, 126.0,'69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
+    ('XOXO'             , 6, 1, 126.0,'69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
     ('WILL YOU BE THE ALICE TO MY JENSEN',6,3, 126.0,'69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
-    ('0XDEADBEEF',      1, 1, 36.0, '69px', 'N'),  # Hidden 4.97 um tall Easter-egg text in col 1
+    ('0XDEADBEEF'       , 1, 1, 36.0, '69px', 'N'),  # Hidden 4.97 um tall Easter-egg text in col 1
 ]
 
 # 2. Image & Diorama Placements (supports '69px', '57px', '36px', '19px' + multi-column span)
