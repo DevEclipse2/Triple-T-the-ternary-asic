@@ -68,10 +68,10 @@ TEXT_PLACEMENTS = [
     ('NIKOLAY'          , 1, 1, 36.0, '57px', 'N'),  # Fine 5.95 um tall micro-label in col 0
     (' X '              , 2, 1, 36.0, '19px', 'N'),  # Fine 5.95 um tall micro-label in col 0
     ('SERGEI'           , 3, 1, 36.0, '57px', 'N'),  # Fine 5.95 um tall micro-label in col 0
-    ('HI VIVIENNE!'     , 6, 1, 126.0,'69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
-    ('LV...'            , 6, 1, 126.0,'69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
-    ('XOXO'             , 6, 1, 126.0,'69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
-    ('WILL YOU BE THE ALICE TO MY JENSEN',6,3, 126.0,'69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
+    ('HI VIVIENNE !!!'  , 6, 2, 324.0,'19px', 'N'),  # Fine 5.95 um tall micro-label in col 0
+    ('LV...'            , 8, 1, 127.0,'69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
+    ('XOXO'             , 9, 1, 44.0,'69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
+    ('WILL YOU BE THE ALICE TO MY JENSEN',6,4, 777.0,'69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
     ('0XDEADBEEF'       , 1, 1, 36.0, '69px', 'N'),  # Hidden 4.97 um tall Easter-egg text in col 1
 ]
 
@@ -80,11 +80,11 @@ TEXT_PLACEMENTS = [
 # Note: Width in pixels automatically scales to `col_span * preset_cols` (e.g. col_span=3 @ '69px' = 207 px wide!)
 ART_PLACEMENTS = [
     #('approved_01.png', 0, 1, 45.0, 19, '19px', 'N', True, False),  # 19x19 px icon in col 0
-    ('art/meh.png', 1, 1, 45.0, 45, '36px', 'N', True, False),  # 36x36 px icon in col 1
-    ('art/bigyahu.png', 2, 3, 45.0, 166, '57px', 'N', True, False),  # 57x57 px sprite in col 2
-    ('art/tigersoul.png', 2, 1, 45.0, 71, '69px', 'N', True, False),  # 57x57 px sprite in col 2
-    ('art/infinity_hotel.png',     0, 3, 98.0,397, '69px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
-    ('art/skinwalkers.png',     0, 6, 98.0,397, '69px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
+    ('art/meh.png'              , 1, 1, 45.0, 45, '36px', 'N', True, False),  # 36x36 px icon in col 1
+    ('art/bigyahu.png'          , 2, 3, 45.0, 333, '57px', 'N', True, False),  # 57x57 px sprite in col 2
+    ('art/tigersoul.png'        , 2, 1, 45.0, 71, '69px', 'N', True, False),  # 57x57 px sprite in col 2
+    ('art/infinity_hotel.png'   , 0, 3, 60.0,0, '69px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
+    ('art/skinwalkers.png'      , 9, 6, 98.0,397, '69px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
 ]
 
 # ==============================================================================
