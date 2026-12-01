@@ -84,14 +84,14 @@ ART_PLACEMENTS = [
     #('approved_01.png', 0, 1, 45.0, 19, '19px', 'N', True, False),  # 19x19 px icon in col 0
     ('me.png'               , 7, 5,520.0, 228, '57px', 'N', True, False),  # 36x36 px icon in col 1
     ('infinity_hotel.png'   ,17, 1, 20.0,397, '69px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
-    ('cmp.png'              ,17, 1,420.0, 69, '69px', 'N', True, False),  # 36x36 px icon in col 1
-    ('glucose.png'          ,17, 1,500.0, 69, '69px', 'N', True, False),  # 36x36 px icon in col 1
-    ('eclipse.png'          ,17, 1,570.0, 69, '69px', 'N', True, False),  # 36x36 px icon in col 1
-    ('litengine.png'        ,17, 1,640.0, 59, '69px', 'N', True, False),  # 36x36 px icon in col 1
+    ('cmp.png'              ,17, 1,350.0, 69, '69px', 'N', True, False),  # 36x36 px icon in col 1
+    ('glucose.png'          ,17, 1,400.0, 69, '69px', 'N', True, False),  # 36x36 px icon in col 1
+    ('eclipse.png'          ,17, 1,470.0, 69, '69px', 'N', True, True),  # 36x36 px icon in col 1
+    ('litengine.png'        ,17, 1,540.0, 59, '69px', 'N', True, False),  # 36x36 px icon in col 1
     ('npl.png'              , 5, 2,520.0,117, '57px', 'N', True, False),  # 36x36 px icon in col 1
     ('bbyb.png'             ,13, 3,600.0,170, '69px', 'N', True, False),  # 36x36 px icon in col 1
     ('bigyahu.png'          ,12, 3,250.0, 166,'57px', 'N', True, False),  # 57x57 px sprite in col 2
-    ('tigersoul.png'        ,10, 1 ,500.0, 71,'69px', 'N', True, False),  # 57x57 px sprite in col 2
+    ('tigersoul.png'        ,10, 1 ,300.0, 71,'69px', 'N', True, False),  # 57x57 px sprite in col 2
     ('skinwalkers_dithered.png',13, 3, 98.0,179, '57px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
 ]
 
