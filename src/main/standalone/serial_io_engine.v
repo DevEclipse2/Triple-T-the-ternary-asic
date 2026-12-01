@@ -9,13 +9,13 @@ module qspi_chan (
     input  wire        latch_en,
     input  wire [15:0] latch_data,   //left aligned (4b=[15:12], 12b=[15:4], 16b=[15:0])
     input  wire [2:0]  latch_nibs,   //1, 3 or 4
-    input  wire        tx_start,     // Fire TX shift
-    input  wire        rx_start,     // Fire 16-bit (4-nibble) RX shift
-    input  wire        clr_ready,    // Clear sticky ready flag
+    input  wire        tx_start,     //TX shift
+    input  wire        rx_start,     //16-bit (4-nibble) RX shift
+    input  wire        clr_ready,    //clear sticky ready flag
 
     output wire        busy,
     output reg         ready,
-    output wire [15:0] rx_data,      // Direct tap of shift_reg (0 extra FFs)
+    output wire [15:0] rx_data,      //tap of shift_reg (0 extra FFs)
 
     //drive cs externally
     output reg         sclk,

@@ -31,9 +31,9 @@ async def pif_recv_byte(dut):
     val = int(dut.uio_out.value) & 0xFF
     dut.ui_in.value = 0b0000_0011  # Ack receipt
     await wait_hsk(dut, 0)
-    dut.ui_in.value = 0b0000_0001  # Complete 4-phase cycle
+    dut.ui_in.value = 0b0000_0001  # Deassert host handshake
+    await ClockCycles(dut.clk, 4)  # Let 2-FF sync_ui1 propagate 0 before next cmd
     return val
-
 
 async def pif_send_cmd(dut, cmd, p0, p1=0, p2=0):
     """Send a 16-bit instruction as 2 bytes: {cmd, p0} then {p1, p2}."""
