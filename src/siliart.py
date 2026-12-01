@@ -66,20 +66,21 @@ GLYPHS = {
 TEXT_PLACEMENTS = [
 
     #left corner
-    ('TRIPLE-T'                         , 0, 3, 52.0, '19px', 'N'),
-    ('DEVECLIPSE2'                      , 0, 3, 73.0, '36px', 'N'),
+    ('TRIPLE-T'                         , 0, 4, 52.0, '19px', 'N'),
+    ('DEVECLIPSE2'                      , 0, 4, 73.0, '36px', 'N'),
     ('2026'                             , 0, 1, 31.0, '36px', 'N'),
-    ('SETUN1958'                        , 0, 1, 20.0, '57px', 'N'),
-    ('WAITAN'                           , 1, 1, 31.0, '36px', 'N'),
-    ('NIKOLAY'                          , 2, 1, 43.0, '57px', 'N'),
+    ('SETUN1958'                        , 0, 2, 20.0, '57px', 'N'),
+    ('WAITAN'                           , 1, 2, 31.0, '36px', 'N'),
+    ('NIKOLAY'                          , 2, 2, 43.0, '57px', 'N'),
     (' X '                              , 2, 1, 30.0, '36px', 'N'),
-    ('SERGEI'                           , 2, 1, 20.0, '57px', 'N'),
+    ('SERGEI'                           , 2, 2, 20.0, '57px', 'N'),
 
-    ('HI VIVIENNE!'                     ,11, 6, 24.0, '19px', 'N'),  # Needs 6 cols at 34.87 um/col (12 chars)
+    ('HI VIVIENNE!'                     ,11, 7, 24.0, '19px', 'N'),  # Needs 6 cols at 34.87 um/col (12 chars)
     ('LV...'                            , 8, 1, 127.0,'69px', 'N'),
     ('XOXO'                             , 9, 1, 44.0, '69px', 'N'),
-    ('WILL YOU BE THE ALICE TO MY JENSEN',6, 5, 20.0, '69px', 'N'),  # Needs 5 cols at 49 px/col (34 chars * 6 px = 204 px)
-    ('0XDEADBEEF'                       , 9, 1, 316.0,'69px', 'N'),
+    ('WILL YOU BE THE ALICE TO MY JENSEN',6, 7, 20.0, '69px', 'N'),  # Needs 5 cols at 49 px/col (34 chars * 6 px = 204 px)
+    ('0X'                               , 9, 1, 316.0,'69px', 'N'),
+    ('DEADBEEF'                         , 10, 1, 316.0,'69px', 'N'),
 ]
 
 # 2. Image & Diorama Placements (supports '49px'/'69px', '41px'/'57px', '26px'/'36px', '14px'/'19px' + col_span)
