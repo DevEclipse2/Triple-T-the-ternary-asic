@@ -63,12 +63,13 @@ GLYPHS = {
 # Format: (text, start_col, col_span, local_y, size_preset, orientation ('N','S','E','W'))
 # remember to stick to 17 tracks between 20 and 950
 TEXT_PLACEMENTS = [
-    ('TRIPLE-T'         , 0, 3, 80.0,  '19px', 'N'),  # Bold 17.5 um tall banner spanning 3 columns
-    ('2026 WAITAN'      , 0, 3, 60.0, '36px', 'N'),  # Medium 9.45 um tall subtitle spanning 3 columns
+    ('TRIPLE-T'         , 0, 3, 80.0, '19px', 'N'),  # Bold 17.5 um tall banner spanning 3 columns
+    ('2026'             , 0, 1, 60.0, '36px', 'N'),  # Medium 9.45 um tall subtitle spanning 3 columns
+    ('WAITAN'           , 1, 1, 60.0, '36px', 'N'),  # Medium 9.45 um tall subtitle spanning 3 columns
     ('SETUN1958'        , 0, 1, 40.0, '57px', 'N'),  # Fine 5.95 um tall micro-label in col 0
-    ('NIKOLAY'          , 1, 1, 36.0, '57px', 'N'),  # Fine 5.95 um tall micro-label in col 0
-    (' X '              , 2, 1, 36.0, '19px', 'N'),  # Fine 5.95 um tall micro-label in col 0
-    ('SERGEI'           , 3, 1, 36.0, '57px', 'N'),  # Fine 5.95 um tall micro-label in col 0
+    ('NIKOLAY'          , 2, 1, 40.0, '57px', 'N'),  # Fine 5.95 um tall micro-label in col 0
+    (' X '              , 2, 1, 30.0, '36px', 'N'),  # Fine 5.95 um tall micro-label in col 0
+    ('SERGEI'           , 2, 1, 20.0, '57px', 'N'),  # Fine 5.95 um tall micro-label in col 0
     ('HI VIVIENNE!'     ,11, 5, 24.0,'19px', 'N'),  # Fine 5.95 um tall micro-label in col 0
     ('LV...'            , 8, 1, 127.0,'69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
     ('XOXO'             , 9, 1, 44.0,'69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
@@ -81,11 +82,11 @@ TEXT_PLACEMENTS = [
 # Note: Width in pixels automatically scales to `col_span * preset_cols` (e.g. col_span=3 @ '69px' = 207 px wide!)
 ART_PLACEMENTS = [
     #('approved_01.png', 0, 1, 45.0, 19, '19px', 'N', True, False),  # 19x19 px icon in col 0
-    ('meh.png'              , 12, 1,60.0, 45, '36px', 'N', True, False),  # 36x36 px icon in col 1
-    ('bigyahu.png'          ,12,3,427.0, 166, '57px', 'N', True, False),  # 57x57 px sprite in col 2
+    ('meh.png'              ,12, 1,60.0, 45, '36px', 'N', True, False),  # 36x36 px icon in col 1
+    ('bigyahu.png'          ,12, 3,250.0, 166, '57px', 'N', True, False),  # 57x57 px sprite in col 2
     ('tigersoul.png'        ,10, 1 ,500.0, 71, '69px', 'N', True, False),  # 57x57 px sprite in col 2
     ('infinity_hotel.png'   ,17, 1, 60.0,397, '69px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
-    ('skinwalkers_dithered.png', 9, 3, 98.0,179, '57px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
+    ('skinwalkers_dithered.png',13, 3, 98.0,179, '57px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
 ]
 
 # ==============================================================================
