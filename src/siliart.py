@@ -388,7 +388,7 @@ def write_m4_slotted_lef(lef_path, macro_name, width, height, num_cols):
         'DIVIDERCHAR "/" ;',
         '',
         f'MACRO {macro_name}',
-        '  CLASS BLOCK ;',
+        '  CLASS COVER ;',
         '  ORIGIN 0.000 0.000 ;',
         f'  FOREIGN {macro_name} 0.000 0.000 ;',
         f'  SIZE {width:.3f} BY {height:.3f} ;',
