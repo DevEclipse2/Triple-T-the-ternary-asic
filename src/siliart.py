@@ -73,7 +73,7 @@ TEXT_PLACEMENTS = [
     ('LV...'            , 8, 1, 127.0,'69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
     ('XOXO'             , 9, 1, 44.0,'69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
     ('WILL YOU BE THE ALICE TO MY JENSEN',6,4, 777.0,'69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
-    ('0XDEADBEEF'       ,12, 1, 656.0, '69px', 'N'),  # Hidden 4.97 um tall Easter-egg text in col 1
+    ('0XDEADBEEF'       ,12, 1, 316.0, '69px', 'N'),  # Hidden 4.97 um tall Easter-egg text in col 1
 ]
 
 # 2. Image & Diorama Placements (supports '69px', '57px', '36px', '19px' + multi-column span)
@@ -82,10 +82,10 @@ TEXT_PLACEMENTS = [
 ART_PLACEMENTS = [
     #('approved_01.png', 0, 1, 45.0, 19, '19px', 'N', True, False),  # 19x19 px icon in col 0
     ('meh.png'              , 12, 1,60.0, 45, '36px', 'N', True, False),  # 36x36 px icon in col 1
-    ('bigyahu.png'          ,6, 3  ,127.0, 333, '57px', 'N', True, False),  # 57x57 px sprite in col 2
+    ('bigyahu.png'          ,12,3,427.0, 333, '57px', 'N', True, False),  # 57x57 px sprite in col 2
     ('tigersoul.png'        ,10, 1 ,500.0, 71, '69px', 'N', True, False),  # 57x57 px sprite in col 2
     ('infinity_hotel.png'   ,16, 3 , 60.0,0, '69px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
-    ('skinwalkers.png'      , 9, 6 , 98.0,397, '69px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
+    ('skinwalkers.png'      , 9, 6, 98.0,397, '69px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
 ]
 
 # ==============================================================================
