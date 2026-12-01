@@ -81,11 +81,11 @@ TEXT_PLACEMENTS = [
 # Note: Width in pixels automatically scales to `col_span * preset_cols` (e.g. col_span=3 @ '69px' = 207 px wide!)
 ART_PLACEMENTS = [
     #('approved_01.png', 0, 1, 45.0, 19, '19px', 'N', True, False),  # 19x19 px icon in col 0
-    ('art/meh.png'              , 1, 1, 45.0, 45, '36px', 'N', True, False),  # 36x36 px icon in col 1
-    ('art/bigyahu.png'          ,6, 3, 127.0, 333, '57px', 'N', True, False),  # 57x57 px sprite in col 2
-    ('art/tigersoul.png'        ,10, 1,500.0, 71, '69px', 'N', True, False),  # 57x57 px sprite in col 2
-    ('art/infinity_hotel.png'   ,16, 3, 60.0,0, '69px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
-    ('art/skinwalkers.png'      , 9, 6, 98.0,397, '69px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
+    ('meh.png'              , 1, 1, 45.0, 45, '36px', 'N', True, False),  # 36x36 px icon in col 1
+    ('bigyahu.png'          ,6, 3, 127.0, 333, '57px', 'N', True, False),  # 57x57 px sprite in col 2
+    ('tigersoul.png'        ,10, 1,500.0, 71, '69px', 'N', True, False),  # 57x57 px sprite in col 2
+    ('infinity_hotel.png'   ,16, 3, 60.0,0, '69px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
+    ('skinwalkers.png'      , 9, 6, 98.0,397, '69px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
 ]
 
 # ==============================================================================
@@ -434,7 +434,7 @@ def render_preview_png(png_path, shapes, width, height, num_cols, px_per_um=32):
 def main():
     parser = argparse.ArgumentParser(description='Metal4 PDN-aligned pre-PnR silicon art & text generator')
     parser.add_argument('--name', default='silicon_art_macro_m4', help='Macro cell name')
-    parser.add_argument('--assets', type=Path, default=Path(__file__).resolve().parents[1] / 'artwork')
+    parser.add_argument('--assets', type=Path, default=Path(__file__).resolve().parents[1] / 'src/art')
     parser.add_argument('--out-dir', type=Path, default=Path('build_art'))
     parser.add_argument('--pdn-offset-x', type=float, default=14.0,
                         help='X coordinate of the first vertical Metal4 PDN strap in your floorplan (um)')
