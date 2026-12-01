@@ -83,9 +83,9 @@ TEXT_PLACEMENTS = [
 ART_PLACEMENTS = [
     #('approved_01.png', 0, 1, 45.0, 19, '19px', 'N', True, False),  # 19x19 px icon in col 0
     ('me.png'              ,12, 5,60.0, 228, '57px', 'N', True, False),  # 36x36 px icon in col 1
-    ('cmp.png'              ,17, 1,400.0, 69, '69px', 'N', True, False),  # 36x36 px icon in col 1
+    ('cmp.png'              ,17, 1,440.0, 69, '69px', 'N', True, False),  # 36x36 px icon in col 1
     ('glucose.png'          ,17, 1,480.0, 69, '69px', 'N', True, False),  # 36x36 px icon in col 1
-    ('eclipse.png'          ,17, 1,360.0, 69, '69px', 'N', True, False),  # 36x36 px icon in col 1
+    ('eclipse.png'          ,17, 1,400.0, 69, '69px', 'N', True, False),  # 36x36 px icon in col 1
     ('litengine.png'        ,17, 1,520.0, 59, '69px', 'N', True, False),  # 36x36 px icon in col 1
     ('npl.png'        ,5, 2,520.0,117, '57px', 'N', True, False),  # 36x36 px icon in col 1
     ('bbyb.png'             ,13, 3,600.0, 59, '69px', 'N', True, False),  # 36x36 px icon in col 1
