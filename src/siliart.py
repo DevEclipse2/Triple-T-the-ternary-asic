@@ -88,7 +88,7 @@ ART_PLACEMENTS = [
     ('glucose.png'          ,17, 1,370.0, 69, '69px', 'N', True, False),  # 36x36 px icon in col 1
     ('eclipse.png'          ,17, 1,420.0, 69, '69px', 'N', True, True),  # 36x36 px icon in col 1
     ('litengine.png'        ,17, 1,470.0, 59, '69px', 'N', True, False),  # 36x36 px icon in col 1
-    ('npl.png'              , 2, 2,20.0,117, '57px', 'N', True, True),  # 36x36 px icon in col 1
+    ('npl.png'              , 3, 2, 20.0,117, '57px', 'N', True, True),  # 36x36 px icon in col 1
     ('bbyb.png'             ,14, 3,400.0,170, '69px', 'N', True, False),  # 36x36 px icon in col 1
     ('bigyahu.png'          ,14, 3,250.0, 166,'57px', 'N', True, False),  # 57x57 px sprite in col 2
     ('tigersoul.png'        ,10, 1 ,300.0, 71,'69px', 'N', True, False),  # 57x57 px sprite in col 2
