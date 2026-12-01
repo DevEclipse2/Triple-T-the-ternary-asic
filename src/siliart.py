@@ -25,10 +25,10 @@ CHANNEL_WIDTH = round(PDN_PITCH_X - PDN_STRAP_W - 2 * PDN_CLEARANCE, 4)
 # --- Resolution Presets (Fitted to 34.870 um Clear PDN Column Width) ---
 # Includes both exact 34.87 um column counts ('49px'..'14px') and legacy aliases ('69px'..'19px')
 SIZE_PRESETS = {
-    '49px': 0.710, '69px': 0.710,  # 49 px * 0.710 um = 34.790 um (DRC floor: 0.390x0.390 um = 0.1521 um^2)
-    '41px': 0.850, '57px': 0.850,  # 41 px * 0.850 um = 34.850 um (fine micro-art & labels with width modulation)
-    '26px': 1.340, '36px': 1.340,  # 26 px * 1.340 um = 34.840 um (standard icon / subtitle resolution)
-    '14px': 2.490, '19px': 2.490,  # 14 px * 2.490 um = 34.860 um (bold banner text & coarse pixel art)
+    '49px': 0.710, '69px': 0.710,
+    '41px': 0.850, '57px': 0.850,
+    '26px': 1.340, '36px': 1.340,
+    '14px': 2.380, '19px': 2.380, 
 }
 
 # --- Complete 5x7 Bitmap Font (A-Z, 0-9, Punctuation) ---
@@ -64,14 +64,17 @@ GLYPHS = {
 # 1. Text Placements (supports '49px'/'69px', '41px'/'57px', '26px'/'36px', '14px'/'19px' + col_span)
 # Format: (text, start_col, col_span, local_y, size_preset, orientation ('N','S','E','W'))
 TEXT_PLACEMENTS = [
-    ('TRIPLE-T'                         , 0, 4, 46.0, '19px', 'N'),  # Needs 4 cols at 34.87 um/col (8 chars * 14.94 um)
-    ('DEVECLIPSE2'                      , 0, 3, 66.0, '36px', 'N'),
-    ('2026'                             , 0, 1, 30.0, '36px', 'N'),
-    ('WAITAN'                           , 1, 1, 30.0, '36px', 'N'),
+
+    #left corner
+    ('TRIPLE-T'                         , 0, 3, 52.0, '19px', 'N'),
+    ('DEVECLIPSE2'                      , 0, 3, 73.0, '36px', 'N'),
+    ('2026'                             , 0, 1, 31.0, '36px', 'N'),
     ('SETUN1958'                        , 0, 1, 20.0, '57px', 'N'),
-    ('NIKOLAY'                          , 2, 1, 40.0, '57px', 'N'),
+    ('WAITAN'                           , 1, 1, 31.0, '36px', 'N'),
+    ('NIKOLAY'                          , 2, 1, 43.0, '57px', 'N'),
     (' X '                              , 2, 1, 30.0, '36px', 'N'),
     ('SERGEI'                           , 2, 1, 20.0, '57px', 'N'),
+
     ('HI VIVIENNE!'                     ,11, 6, 24.0, '19px', 'N'),  # Needs 6 cols at 34.87 um/col (12 chars)
     ('LV...'                            , 8, 1, 127.0,'69px', 'N'),
     ('XOXO'                             , 9, 1, 44.0, '69px', 'N'),
