@@ -413,7 +413,7 @@ module tt_um_triple_t_devEclipse2 (
     );
 
     
-    
+    //rejoyce it passed
     //brainssss....
     wire [2:0]  alu_command, tritwise_command, tritshift_tritwise_command;
     wire [7:0]  alu_t4_a, alu_t4_b, alu_t4_c, alu_t4_o;
