@@ -61,18 +61,19 @@ GLYPHS = {
 
 # 1. Text Placements (supports '69px', '57px', '36px', '19px' + multi-column span)
 # Format: (text, start_col, col_span, local_y, size_preset, orientation ('N','S','E','W'))
+# remember to stick to 17 tracks between 20 and 950
 TEXT_PLACEMENTS = [
-    ('TRIPLE-T'         , 0, 3, 2.0,  '19px', 'N'),  # Bold 17.5 um tall banner spanning 3 columns
-    ('2026 WAITAN'      , 0, 3, 23.0, '36px', 'N'),  # Medium 9.45 um tall subtitle spanning 3 columns
-    ('SETUN1958'        , 0, 1, 47.0, '57px', 'N'),  # Fine 5.95 um tall micro-label in col 0
+    ('TRIPLE-T'         , 0, 3, 80.0,  '19px', 'N'),  # Bold 17.5 um tall banner spanning 3 columns
+    ('2026 WAITAN'      , 0, 3, 60.0, '36px', 'N'),  # Medium 9.45 um tall subtitle spanning 3 columns
+    ('SETUN1958'        , 0, 1, 40.0, '57px', 'N'),  # Fine 5.95 um tall micro-label in col 0
     ('NIKOLAY'          , 1, 1, 36.0, '57px', 'N'),  # Fine 5.95 um tall micro-label in col 0
     (' X '              , 2, 1, 36.0, '19px', 'N'),  # Fine 5.95 um tall micro-label in col 0
     ('SERGEI'           , 3, 1, 36.0, '57px', 'N'),  # Fine 5.95 um tall micro-label in col 0
-    ('HI VIVIENNE !!!'  , 6, 2, 324.0,'19px', 'N'),  # Fine 5.95 um tall micro-label in col 0
+    ('HI VIVIENNE !!!'  , 6,23, 324.0,'19px', 'N'),  # Fine 5.95 um tall micro-label in col 0
     ('LV...'            , 8, 1, 127.0,'69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
     ('XOXO'             , 9, 1, 44.0,'69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
     ('WILL YOU BE THE ALICE TO MY JENSEN',6,4, 777.0,'69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
-    ('0XDEADBEEF'       , 1, 1, 36.0, '69px', 'N'),  # Hidden 4.97 um tall Easter-egg text in col 1
+    ('0XDEADBEEF'       ,12, 1, 656.0, '69px', 'N'),  # Hidden 4.97 um tall Easter-egg text in col 1
 ]
 
 # 2. Image & Diorama Placements (supports '69px', '57px', '36px', '19px' + multi-column span)
@@ -81,9 +82,9 @@ TEXT_PLACEMENTS = [
 ART_PLACEMENTS = [
     #('approved_01.png', 0, 1, 45.0, 19, '19px', 'N', True, False),  # 19x19 px icon in col 0
     ('art/meh.png'              , 1, 1, 45.0, 45, '36px', 'N', True, False),  # 36x36 px icon in col 1
-    ('art/bigyahu.png'          , 2, 3, 45.0, 333, '57px', 'N', True, False),  # 57x57 px sprite in col 2
-    ('art/tigersoul.png'        , 2, 1, 45.0, 71, '69px', 'N', True, False),  # 57x57 px sprite in col 2
-    ('art/infinity_hotel.png'   , 0, 3, 60.0,0, '69px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
+    ('art/bigyahu.png'          ,6, 3, 127.0, 333, '57px', 'N', True, False),  # 57x57 px sprite in col 2
+    ('art/tigersoul.png'        ,10, 1,500.0, 71, '69px', 'N', True, False),  # 57x57 px sprite in col 2
+    ('art/infinity_hotel.png'   ,16, 3, 60.0,0, '69px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
     ('art/skinwalkers.png'      , 9, 6, 98.0,397, '69px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
 ]
 
