@@ -69,7 +69,7 @@ TEXT_PLACEMENTS = [
     ('NIKOLAY'          , 1, 1, 36.0, '57px', 'N'),  # Fine 5.95 um tall micro-label in col 0
     (' X '              , 2, 1, 36.0, '19px', 'N'),  # Fine 5.95 um tall micro-label in col 0
     ('SERGEI'           , 3, 1, 36.0, '57px', 'N'),  # Fine 5.95 um tall micro-label in col 0
-    ('HI VIVIENNE !!!'  , 6,23, 324.0,'19px', 'N'),  # Fine 5.95 um tall micro-label in col 0
+    ('HI VIVIENNE !!!'  , 23,23, 24.0,'19px', 'N'),  # Fine 5.95 um tall micro-label in col 0
     ('LV...'            , 8, 1, 127.0,'69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
     ('XOXO'             , 9, 1, 44.0,'69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
     ('WILL YOU BE THE ALICE TO MY JENSEN',6,4, 777.0,'69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
@@ -84,7 +84,7 @@ ART_PLACEMENTS = [
     ('meh.png'              , 12, 1,60.0, 45, '36px', 'N', True, False),  # 36x36 px icon in col 1
     ('bigyahu.png'          ,12,3,427.0, 166, '57px', 'N', True, False),  # 57x57 px sprite in col 2
     ('tigersoul.png'        ,10, 1 ,500.0, 71, '69px', 'N', True, False),  # 57x57 px sprite in col 2
-    ('infinity_hotel.png'   ,16, 3 , 60.0,397, '69px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
+    ('infinity_hotel.png'   ,22, 1, 60.0,397, '69px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
     ('skinwalkers_dithered.png', 9, 3, 98.0,179, '57px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
 ]
 
