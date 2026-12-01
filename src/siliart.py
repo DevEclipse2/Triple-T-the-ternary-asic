@@ -63,7 +63,8 @@ TEXT_LABELS = [
 # Format: (filename, rail_col, local_y, target_px_w, target_px_h, pitch_x, pitch_y, orient, dither, invert)
 # Note: 36 px @ pitch_x=1.20 um = 43.2 um wide -> fits inside the 49.0 um column between vertical M4 straps!
 ART_PLACEMENTS = [
-    ('hilbert.png', 1, 2.0, 36, 36, DEFAULT_PITCH_X, DEFAULT_PITCH_Y, 'N', True, False),
+    ('art/infinity_hotel.png', 1, 2.0, 36, 36, DEFAULT_PITCH_X, DEFAULT_PITCH_Y, 'N', True, False),
+    ('art/tigersoul.png', 4, 22.0, 36, 36, DEFAULT_PITCH_X, DEFAULT_PITCH_Y, 'N', True, False),
 ]
 
 
@@ -152,6 +153,8 @@ def quantize_pixel_geometry(px, py, pitch_x, pitch_y, target_density, use_dither
 
     offset_x = snap((usable_w - snapped_total_w) / 2.0, MFG_GRID)
     return [rect(px + offset_x, py, snapped_total_w, usable_h)], (snapped_total_w * usable_h) / pixel_area
+
+
 
 
 def render_image_in_m4_column(path, rail_col, ly, target_px_w, target_px_h,
