@@ -89,9 +89,9 @@ ART_PLACEMENTS = [
     ('eclipse.png'          ,17, 1,420.0, 69, '69px', 'N', True, True),  # 36x36 px icon in col 1
     ('litengine.png'        ,17, 1,470.0, 59, '69px', 'N', True, False),  # 36x36 px icon in col 1
     ('npl.png'              , 3, 2, 20.0,117, '57px', 'N', True, True),  # 36x36 px icon in col 1
-    ('bbyb.png'             ,14, 3,340.0,170, '69px', 'N', True, False),  # 36x36 px icon in col 1
-    ('skinwalkers_dithered.png',14, 3, 40.0,179, '57px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
-    ('bigyahu.png'          ,14, 3,190.0, 166,'57px', 'N', True, False),  # 57x57 px sprite in col 2
+    ('bbyb.png'             ,14, 3,350.0,170, '69px', 'N', True, False),  # 36x36 px icon in col 1
+    ('skinwalkers_dithered.png',14, 3, 50.0,179, '57px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
+    ('bigyahu.png'          ,14, 3,200.0, 166,'57px', 'N', True, False),  # 57x57 px sprite in col 2
     ('tigersoul.png'        ,10, 1 ,300.0, 71,'69px', 'N', True, False),  # 57x57 px sprite in col 2
 ]
 
