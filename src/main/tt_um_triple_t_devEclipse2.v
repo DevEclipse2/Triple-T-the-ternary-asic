@@ -420,6 +420,10 @@ module tt_um_triple_t_devEclipse2 (
     wire [1:0]  alu_t1_a, alu_t1_b, alu_t1_o;
     wire [15:0] alu_multiply_o;
 
+    //arts and crafts
+    (* keep *)
+    silicon_art_macro_m4 u_silicon_art ();
+
     brains u_brains (
         .clk                        (clk),
         .rst_n                      (sys_rst_n),
