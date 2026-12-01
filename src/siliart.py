@@ -63,7 +63,7 @@ GLYPHS = {
 # Format: (text, start_col, col_span, local_y, size_preset, orientation ('N','S','E','W'))
 # remember to stick to 17 tracks between 20 and 950
 TEXT_PLACEMENTS = [
-    ('TRIPLE-T'         , 0, 3, 45.0, '19px', 'N'),  # Bold 17.5 um tall banner spanning 3 columns
+    ('TRIPLE-T'         , 0, 3, 46.0, '19px', 'N'),  # Bold 17.5 um tall banner spanning 3 columns
     ('2026'             , 0, 1, 30.0, '36px', 'N'),  # Medium 9.45 um tall subtitle spanning 3 columns
     ('WAITAN'           , 1, 1, 30.0, '36px', 'N'),  # Medium 9.45 um tall subtitle spanning 3 columns
     ('SETUN1958'        , 0, 1, 20.0, '57px', 'N'),  # Fine 5.95 um tall micro-label in col 0
