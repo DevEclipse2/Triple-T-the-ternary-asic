@@ -27,7 +27,6 @@ project:
     - "main/standalone/serial_io_engine.v"
     - "main/standalone/spi_flash_ctrl.v"
     - "main/thread/ternary_pc_12t.v"
-    - "main/alu/simulated/bt_add_4t.v"
     - "main/alu/simulated/bt_add3_4t.v"
     - "main/alu/simulated/bt_fa_1t.v"
     - "main/alu/simulated/bt_fa3_1t.v"
