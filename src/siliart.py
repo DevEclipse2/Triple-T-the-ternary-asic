@@ -87,7 +87,7 @@ ART_PLACEMENTS = [
     ('Cmp_Logo.png'                 ,17, 1, 20.0, 50, '69px', 'N', True, False),  # 36x36 px icon in col 1
     ('Glucose.png'                  ,17, 1, 75.0, 49, '69px', 'N', True, False),  # 36x36 px icon in col 1
     ('Eclipse_Logo_49.png'          ,17, 1,125.0, 50, '69px', 'N', True, True),  # 36x36 px icon in col 1
-    ('LiteNgine_Logo_49.png'        ,17, 1,180.0, 49, '69px', 'N', True, False),  # 36x36 px icon in col 1
+    ('LiteNgine_Logo_49.png'        ,1, 1,80.0, 49, '69px', 'N', True, False),  # 36x36 px icon in col 1
     #('npl.png'              , 3, 2,20.0,117, '57px', 'N', True, True),  # 36x36 px icon in col 1
     ('49_Pix_Ver.png'             ,14, 4,340.0,170, '69px', 'N', True, False),  # 36x36 px icon in col 1
     ('Skinwalkers_41.png',14, 4, 40.0,179, '57px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
