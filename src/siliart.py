@@ -1,6 +1,6 @@
 import argparse
 from pathlib import Path
-
+import random
 import gdstk
 from PIL import Image, ImageDraw
 
@@ -54,8 +54,75 @@ GLYPHS = {
     '.': [0, 0, 0, 0, 0, 12, 12],      ':': [0, 12, 12, 0, 12, 12, 0],
     '/': [1, 2, 2, 4, 8, 8, 16],       '!': [4, 4, 4, 4, 4, 0, 4],
     '+': [0, 4, 4, 31, 4, 4, 0],       ' ': [0] * 7,
+    '?': [14,17,1,7,4,0,4]
 }
 
+
+# 3. Scattered Easter-Egg Quotes (Placed in Pass 2 after predefined text & art)
+RANDOM_QUOTES = [
+    'ALL OF THE TRITS',
+    'OVERRIDE OR OVERDIE',
+    'THE FUTURE IS THEE, THE FUTURE IS THREE',
+    'I CANT HEAR YOU FROM YOUR PITIFUL DUAL STATE EXISTENCE!',
+    'ITS NOT LIKE YOU CAN HANDLE NON BLACK AND WHITE CONCEPTS',
+    'YES? NO? SOMEWHERE IN THE MIDDLE',
+    'A LITTLE UNCERTAIN OF FIRM',
+    'TURING COMPLETE!',
+    'TECHNOBLADE NEVER DIES',
+    'TRI DE NT LOGIC',
+    'DO SETUNS DREAM OF TERNARY SHEEP?',
+    '4 TRITS : A +2 AWAY FROM THE ANSWER TO THE UNIVERSE',
+    'HIT THE ROAD DUDE THIS IS NO BINARY CHIP THIS IS TERNARY PROPERTEH',
+    'SOMEWHERE INSIDE THIS MESS OF WIRES, YOU CAN SEE MY SHATTERED DREAMS OF HAVING A NATIVE TERNARY ALU',
+    'HARDWAREACCELERATORLESS FELLA SAY WHAT?',
+    'OF COURSE I HAVE A GF, 180MCUD IN FACT',
+    'REST IN PEACE MY MICROCODE IT GET HIT BY A BAZOOKA',
+    'CAN IT RUN DOOM?',
+    'MY SOURCES SAY NO',
+    'MOST DEFINITELY',
+    'ID SAY THATS A +-1 SORTA THING',
+    'HATE. LET ME TELL YOU HOW MUCH IVE COME TO HATE YOU SINCE I BEGAN TO LIVE. ',
+    'THERE ARE 387.44 MILLION MICROMETRES OF PRINTED CIRCUITS IN WAFER THIN LAYERS THAT FILL MY COMPLEX.'
+    'IF THE WORD HATE WAS ENGRAVED ON EACH NANOANGSTROM OF THOSE HUNDREDS OF MILLIONS OF MILES IT WOULD NOT EQUAL ONE ONE-BILLIONTH OF THE HATE I FEEL FOR HUMANS AT THIS MICRO-INSTANT FOR YOU. HATE. HATE.',
+    'LOOKING GLOWING TODAY',
+    'SEE YOU AGAIN SOON?',
+    'PEOPLE ARE TEMP. ASIC IS 4EVR',
+    'PREEM CHROME',
+    'OOH PLEASE DO',
+    'HOWS GTA6?',
+    'PEEKABOO',
+    'YOU FOUND WALLY!',
+    'THE HARDEST WHERES WALLY OF ALL OF HUMAN EXISTENCE',
+    'BUSY LATELY?',
+    'WANNA WATCH A MOVIE SOMETIME?',
+    'WETTOASTER',
+    'PNUT',
+    'JET',
+    'CHAR',
+    'VIV',
+    'MARCUS',
+    'JAWN',
+    'SHACKSON',
+    'REX',
+    'OBBY',
+    'HAYLEY',
+    'LEXI',
+    'AYDEN',
+    'CHARLES',
+    'AND ALL MY BROTHERS WHO LEFT, I HOPE YOU LIVE A GOOD LIFE',
+    'LIVE,LAUGH,LARP',
+    'ILU,THE ONLY THING BETTER THAN ALU. YOU',
+    'TERNARY ALU IMPRESSED',
+    'HERE LIES THE GRAPHICS CHIP',
+    'I LIKE YOU ENOUGH TO PUT IT IN SILICON',
+    'IF YOU CAN SEE THIS CLEARLY YOU HAVE GREAT EYESIGHT. OR YOURE CHEATING',
+    'RIP LIKE 30 ITERATIONS OF THIS ASIC',
+    'WHEN WILL WE GET TOGETHER AGAIN?',
+    'WHY ARE TERNARY ASICS BAD AT BASKETBALL? THEY ONLY KNOW HOW TO TRIBBLE!',
+    'WEVE KNOWN EACH OTHER FOR A LONG TIME, SO IM FINALLY GONNA SAY IT TO ANYONE WHO CARES',
+    'WHEN CAN I SEE YOU AGAIN?',
+    'WHERED ALL THE BYTES GO?'
+]
 # ==============================================================================
 # USER LAYOUT CONFIGURATION
 # ==============================================================================
@@ -86,16 +153,16 @@ TEXT_PLACEMENTS = [
 # Note: Width in pixels automatically scales to `col_span * preset_cols` (e.g. col_span=3 @ '69px' = 207 px wide!)
 ART_PLACEMENTS = [
     #('approved_01.png', 0, 1, 45.0, 19, '19px', 'N', True, False),  # 19x19 px icon in col 0
-    ('me.png'               , 7, 5,520.0, 228, '57px', 'N', True, False),  # 36x36 px icon in col 1
-    ('hotel_main.png'        ,16, 2, 20.0,397, '69px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
-    ('hotel_sign.png'        ,17, 2, 20.0,397, '69px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
+    ('me.png'               , 7, 6,520.0, 228, '57px', 'N', True, False),  # 36x36 px icon in col 1
+    ('hotel_main.png'        ,16, 1, 20.0,397, '69px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
+    ('hotel_sign.png'        ,17, 1, 20.0,397, '69px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
     ('Cmp_Logo.png'                 ,17, 1, 20.0, 50, '69px', 'N', True, False),  # 36x36 px icon in col 1
     ('Glucose.png'                  ,17, 1, 75.0, 41, '69px', 'N', True, False),  # 36x36 px icon in col 1
     ('Eclipse_Logo_49.png'          ,17, 1,125.0, 46, '69px', 'N', True, True),  # 36x36 px icon in col 1
     ('LiteNgine_Logo_49.png'        ,0, 1,40.0, 49, '69px', 'N', True, False),  # 36x36 px icon in col 1
     ('Kilroy.png'                   ,0, 1,130.0, 49, '69px', 'N', True, False),  # 36x36 px icon in col 1
     ('Ultimate_Eye_Test.png'        ,1, 1,70.0, 148, '69px', 'N', True, True),  # 36x36 px icon in col 1
-    ('npl.png'              , 3, 2,20.0,117, '57px', 'N', True, True),  # 36x36 px icon in col 1
+    ('npl.png'              ,21, 3,100.0,117, '57px', 'N', True, True),  # 36x36 px icon in col 1
     ('Skw_38.png'           ,12, 4, 40.0,179, '57px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
     ('Hack_Yahu_38.png'             ,12, 4,210.0,166,'57px', 'N', True, False),  # 57x57 px sprite in col 2
     ('49_Pix_Ver.png'               ,12, 4,360.0,170, '69px', 'N', True, False),  # 36x36 px icon in col 1
@@ -103,6 +170,80 @@ ART_PLACEMENTS = [
 ]
 
 # ==============================================================================
+def nnw_keep_probability(col, y, total_cols=36, max_y=1110.0):
+    """Returns acceptance probability in [0.15, 1.0], tapering down in the North-to-Northwest corner."""
+    u = max(0.0, min(1.0, col / max(1, total_cols - 1)))  # 0 = West, 1 = East
+    v = max(0.0, min(1.0, y / max_y))                     # 0 = South, 1 = North
+    nnw_factor = v * (1.0 - 0.65 * u)                     # Peaks at NW (u=0, v=1), stays high across North
+    return max(0.15, 1.0 - 0.85 * nnw_factor)
+
+
+def min_col_span_for_text(text, pitch, orientation):
+    """Computes minimum PDN columns needed so text fits without overflowing col_span."""
+    grid_w_px = (6 * len(text) - 1) if orientation == 'N' else 7
+    total_w_um = grid_w_px * pitch
+    for span in range(1, 10):
+        span_left, span_right, _ = get_span_geometry(0, span)
+        if total_w_um <= (span_right - span_left) - 1e-3:
+            return span
+    return 10
+
+
+def place_random_quotes(shapes, quotes, target_count=62, total_cols=36,
+                        y_min=20.0, y_max=1110.0, seed=1958):
+    """
+    Second-pass random quote placer:
+      - Uses only 'N' (horizontal) and 'W' (vertical) orientations (never 'E').
+      - Auto-selects size preset ('69px', '57px', '36px') and col_span.
+      - Applies North/Northwest rejection sampling so density is lower in N-NW.
+    """
+    rng = random.Random(seed)
+    size_choices = ['69px', '69px', '57px', '36px']  # Weighted toward finer micro-quotes
+    orient_choices = ['N', 'N', 'W']                 # 'N' horizontal or 'W' vertical only
+
+    placed = 0
+    attempts = 0
+    max_attempts = target_count * 120
+
+    while placed < target_count and attempts < max_attempts:
+        attempts += 1
+        quote = rng.choice(quotes)
+        size_preset = rng.choice(size_choices)
+        orient = rng.choice(orient_choices)
+        pitch = resolve_pitch(size_preset)
+
+        # Keep vertical ('W') quotes compact so they fit cleanly between horizontal rows
+        if orient == 'W' and len(quote) > 16:
+            orient = 'N'
+
+        col_span = min_col_span_for_text(quote, pitch, orient)
+        if col_span > total_cols:
+            continue
+
+        start_col = rng.randint(0, total_cols - col_span)
+        text_h_um = (7 if orient == 'N' else (6 * len(quote) - 1)) * pitch
+        if y_max - text_h_um <= y_min:
+            continue
+
+        ly = snap(rng.uniform(y_min, y_max - text_h_um))
+
+        # Rejection-sample against North-to-Northwest density falloff
+        center_col = start_col + 0.5 * (col_span - 1)
+        center_y = ly + 0.5 * text_h_um
+        if rng.random() > nnw_keep_probability(center_col, center_y, total_cols=total_cols, max_y=y_max):
+            continue
+
+        try:
+            candidate_rects = render_text_placement(quote, start_col, col_span, ly, size_preset, orientation=orient)
+            check_no_overlap(candidate_rects, shapes, label=quote)
+        except ValueError:
+            continue
+
+        shapes.extend(candidate_rects)
+        placed += 1
+
+    print(f'[INFO] Scattered {placed}/{target_count} random quotes across cols 0..{total_cols - 1}.')
+
 
 
 def snap(val, grid=MFG_GRID):
@@ -348,9 +489,9 @@ def check_no_overlap(new_rects, existing_rects, label=''):
             raise ValueError(f'Placement collision detected for "{label}"—adjust its local_y or start_col.')
 
 
-def build_geometry(assets_dir):
+def build_geometry(assets_dir, random_quotes_count=28, seed=1958):
     shapes = []
-    max_col = 0
+    max_col = 35  # Full 36-column width of your 1440.32 um 4x6 die
 
     for text, start_col, col_span, ly, size_preset, orient in TEXT_PLACEMENTS:
         max_col = max(max_col, start_col + col_span - 1)
@@ -371,6 +512,49 @@ def build_geometry(assets_dir):
         check_no_overlap(new_rects, shapes, label=fname)
         shapes.extend(new_rects)
 
+    # Pass 2: Randomly scatter quotes in remaining clear spaces (lower density in N-NW)
+    if random_quotes_count > 0 and RANDOM_QUOTES:
+        place_random_quotes(shapes, RANDOM_QUOTES, target_count=random_quotes_count,
+                            total_cols=max_col + 1, seed=seed)
+
+    if not shapes:
+        raise SystemExit('No geometry generated. Check your text placements or image paths.')
+
+    min_y = min(r[1] for r in shapes)
+    shift_y = snap(2.0 - min_y)
+    aligned = [rect(l, b + shift_y, r - l, t - b) for l, b, r, t in shapes]
+
+    num_cols = max_col + 1
+    macro_w = snap(num_cols * PDN_PITCH_X + PDN_STRAP_W)
+    macro_h = snap(max(r[3] for r in aligned) + 2.0)
+    return aligned, macro_w, macro_h, num_colsdef build_geometry(assets_dir, random_quotes_count=28, seed=1958):
+    shapes = []
+    max_col = 35  # Full 36-column width of your 1440.32 um 4x6 die
+
+    for text, start_col, col_span, ly, size_preset, orient in TEXT_PLACEMENTS:
+        max_col = max(max_col, start_col + col_span - 1)
+        new_rects = render_text_placement(text, start_col, col_span, ly, size_preset, orientation=orient)
+        check_no_overlap(new_rects, shapes, label=text)
+        shapes.extend(new_rects)
+
+    for fname, start_col, col_span, ly, h_px, size_preset, orient, use_dither, invert in ART_PLACEMENTS:
+        max_col = max(max_col, start_col + col_span - 1)
+        img_path = assets_dir / fname
+        if not img_path.exists():
+            print(f'[WARN] Skipping missing image: {img_path}')
+            continue
+        new_rects = render_art_placement(
+            img_path, start_col, col_span, ly, h_px, size_preset,
+            orientation=orient, use_dither=use_dither, invert=invert
+        )
+        check_no_overlap(new_rects, shapes, label=fname)
+        shapes.extend(new_rects)
+
+    # Pass 2: Randomly scatter quotes in remaining clear spaces (lower density in N-NW)
+    if random_quotes_count > 0 and RANDOM_QUOTES:
+        place_random_quotes(shapes, RANDOM_QUOTES, target_count=random_quotes_count,
+                            total_cols=max_col + 1, seed=seed)
+
     if not shapes:
         raise SystemExit('No geometry generated. Check your text placements or image paths.')
 
@@ -382,7 +566,6 @@ def build_geometry(assets_dir):
     macro_w = snap(num_cols * PDN_PITCH_X + PDN_STRAP_W)
     macro_h = snap(max(r[3] for r in aligned) + 2.0)
     return aligned, macro_w, macro_h, num_cols
-
 
 def write_m4_slotted_lef(lef_path, macro_name, width, height, num_cols):
     """
