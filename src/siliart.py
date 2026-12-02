@@ -80,10 +80,9 @@ RANDOM_QUOTES = [
     'CAN IT RUN DOOM?',
     'MY SOURCES SAY NO',
     'MOST DEFINITELY',
+    'SUPERCALIFRAGILISTICEXPIALIDOCIOUS',
     'ID SAY THATS A +-1 SORTA THING',
-    'HATE. LET ME TELL YOU HOW MUCH IVE COME TO HATE YOU SINCE I BEGAN TO LIVE. ',
-    'THERE ARE 387.44 MILLION MICROMETRES OF PRINTED CIRCUITS IN WAFER THIN LAYERS THAT FILL MY COMPLEX.'
-    'IF THE WORD HATE WAS ENGRAVED ON EACH NANOANGSTROM OF THOSE HUNDREDS OF MILLIONS OF MILES IT WOULD NOT EQUAL ONE ONE-BILLIONTH OF THE HATE I FEEL FOR HUMANS AT THIS MICRO-INSTANT FOR YOU. HATE. HATE.',
+    'HATE. LET ME TELL YOU HOW MUCH IVE COME TO HATE YOU SINCE I BEGAN TO LIVE. THERE ARE 387.44 MILLION MICROMETRES OF PRINTED CIRCUITS IN WAFER THIN LAYERS THAT FILL MY COMPLEX. IF THE WORD HATE WAS ENGRAVED ON EACH NANOANGSTROM OF THOSE HUNDREDS OF MILLIONS OF MILES IT WOULD NOT EQUAL ONE ONE-BILLIONTH OF THE HATE I FEEL FOR HUMANS AT THIS MICRO-INSTANT FOR YOU. HATE. HATE.',
     'LOOKING GLOWING TODAY',
     'SEE YOU AGAIN SOON?',
     'PEOPLE ARE TEMP. ASIC IS 4EVR',
@@ -167,7 +166,7 @@ ART_PLACEMENTS = [
     ('Hack_Yahu_38.png'             ,12, 4,210.0,166,'57px', 'N', True, False),  # 57x57 px sprite in col 2
     ('49_Pix_Ver.png'               ,12, 4,360.0,170, '69px', 'N', True, False),  # 36x36 px icon in col 1
     ('46px_Tigersoul.png'           ,3, 1,180.0, 71,'69px', 'N', True, False),  # 57x57 px sprite in col 2
-    ('kino.png'           ,8, 3,80.0, 138,'69px', 'N', True, False),  # 57x57 px sprite in col 2
+    ('kino.png'           ,2, 3,280.0, 138,'69px', 'N', True, False),  # 57x57 px sprite in col 2
 ]
 
 # ==============================================================================
@@ -190,62 +189,147 @@ def min_col_span_for_text(text, pitch, orientation):
     return 10
 
 
-def place_random_quotes(shapes, quotes, target_count=62, total_cols=36,
-                        y_min=20.0, y_max=1110.0, seed=1958):
+def wrap_sentence_lines(text, wrap_width=40):
+    """Splits a long sentence at whitespace into lines of ~wrap_width characters."""
+    lines = textwrap.wrap(
+        text.strip(),
+        width=wrap_width,
+        break_long_words=False,
+        break_on_hyphens=False,
+    )
+    return lines if lines else [text.strip()]
+
+
+def render_wrapped_west_passage(lines, start_col, ly, size_preset='69px', lines_per_col=1):
     """
-    Second-pass random quote placer:
-      - Uses only 'N' (horizontal) and 'W' (vertical) orientations (never 'E').
-      - Auto-selects size preset ('69px', '57px', '36px') and col_span.
-      - Applies North/Northwest rejection sampling so density is lower in N-NW.
+    Renders a multi-line passage facing West ('W') across adjacent PDN tracks:
+      - lines_per_col=1 puts each ~40-char line in its own PDN column (start_col, start_col+1, ...),
+        creating clean parallel vertical columns across tracks.
+      - lines_per_col>1 packs multiple vertical lines inside each 32.77 um PDN channel before
+        advancing to the next PDN column.
+    """
+    pitch = resolve_pitch(size_preset)
+    usable_w = snap(pitch - MIN_SPACE)
+    usable_h = snap(pitch - MIN_SPACE)
+    line_w_um = 7 * pitch        # 4.97 um at '69px'
+    line_stride_um = 9 * pitch   # 6.39 um stride between parallel vertical lines in same col
+    char_advance = snap(6 * pitch)
+
+    rects = []
+    for idx, line in enumerate(lines):
+        col_offset = idx // lines_per_col
+        slot_in_col = idx % lines_per_col
+        col_idx = start_col + col_offset
+
+        ch_left, ch_right, _ = get_span_geometry(col_idx, 1)
+        ch_w = ch_right - ch_left
+
+        # Center the packed lines horizontally within this PDN column's clear channel
+        lines_in_this_col = min(lines_per_col, len(lines) - col_offset * lines_per_col)
+        block_w = lines_in_this_col * line_w_um + (lines_in_this_col - 1) * (2 * pitch)
+        if block_w > ch_w + 1e-6:
+            raise ValueError(f'Too many lines ({lines_per_col}) packed into single PDN column.')
+
+        gx = snap(ch_left + (ch_w - block_w) / 2.0 + slot_in_col * line_stride_um)
+
+        for c_idx, ch in enumerate(line.upper()):
+            bitmap = GLYPHS.get(ch, GLYPHS[' '])
+            gy = snap(ly + c_idx * char_advance)
+            for row, bits in enumerate(bitmap):
+                for col in range(5):
+                    if bits & (16 >> col):
+                        px, py = transform_coords(col, 6 - row, 5, 7, 'W')
+                        rects.append(rect(gx + px * pitch, gy + py * pitch, usable_w, usable_h))
+    return rects
+
+
+def place_random_quotes(shapes, quotes, total_cols=36, y_min=20.0, y_max=1110.0,
+                        wrap_width=40, lines_per_col=1, seed=1958):
+    """
+    Second-pass unique quote & long-sentence placer:
+      - Deduplicates and shuffles `quotes` so NO quote is ever repeated.
+      - Long sentences (> 32 chars) automatically use the smallest font ('69px'), face West ('W'),
+        wrap at whitespace around ~40 chars, and split across multiple PDN tracks.
+      - Short quotes use 'N' or 'W' (never 'E') and auto-select size/col_span.
+      - Applies North-to-Northwest rejection sampling so N-NW corner stays lower density.
     """
     rng = random.Random(seed)
-    size_choices = ['69px', '69px', '57px', '36px']  # Weighted toward finer micro-quotes
-    orient_choices = ['N', 'N', 'W']                 # 'N' horizontal or 'W' vertical only
 
-    placed = 0
-    attempts = 0
-    max_attempts = target_count * 120
+    # Deduplicate while preserving deterministic order, then shuffle once (longest first so big blocks place cleanly)
+    unique_quotes = list(dict.fromkeys(q.strip() for q in quotes if q.strip()))
+    rng.shuffle(unique_quotes)
+    unique_quotes.sort(key=lambda s: len(s) > 32, reverse=True)
 
-    while placed < target_count and attempts < max_attempts:
-        attempts += 1
-        quote = rng.choice(quotes)
-        size_preset = rng.choice(size_choices)
-        orient = rng.choice(orient_choices)
-        pitch = resolve_pitch(size_preset)
+    placed_count = 0
+    for quote in unique_quotes:
+        is_long = len(quote) > 32
+        placed_this = False
 
-        # Keep vertical ('W') quotes compact so they fit cleanly between horizontal rows
-        if orient == 'W' and len(quote) > 16:
-            orient = 'N'
+        for _attempt in range(250):
+            if is_long:
+                size_preset = '69px'
+                pitch = resolve_pitch(size_preset)
+                lines = wrap_sentence_lines(quote, wrap_width=wrap_width)
+                cols_needed = (len(lines) + lines_per_col - 1) // lines_per_col
+                if cols_needed > total_cols:
+                    break
 
-        col_span = min_col_span_for_text(quote, pitch, orient)
-        if col_span > total_cols:
-            continue
+                max_line_len = max(len(ln) for ln in lines)
+                text_h_um = (6 * max_line_len - 1) * pitch
+                if y_max - text_h_um <= y_min:
+                    break
 
-        start_col = rng.randint(0, total_cols - col_span)
-        text_h_um = (7 if orient == 'N' else (6 * len(quote) - 1)) * pitch
-        if y_max - text_h_um <= y_min:
-            continue
+                start_col = rng.randint(0, total_cols - cols_needed)
+                ly = snap(rng.uniform(y_min, y_max - text_h_um))
 
-        ly = snap(rng.uniform(y_min, y_max - text_h_um))
+                center_col = start_col + 0.5 * (cols_needed - 1)
+                center_y = ly + 0.5 * text_h_um
+                if rng.random() > nnw_keep_probability(center_col, center_y, total_cols=total_cols, max_y=y_max):
+                    continue
 
-        # Rejection-sample against North-to-Northwest density falloff
-        center_col = start_col + 0.5 * (col_span - 1)
-        center_y = ly + 0.5 * text_h_um
-        if rng.random() > nnw_keep_probability(center_col, center_y, total_cols=total_cols, max_y=y_max):
-            continue
+                try:
+                    candidate_rects = render_wrapped_west_passage(
+                        lines, start_col, ly, size_preset=size_preset, lines_per_col=lines_per_col
+                    )
+                    check_no_overlap(candidate_rects, shapes, label=quote[:24])
+                except ValueError:
+                    continue
+            else:
+                size_preset = rng.choice(['69px', '69px', '57px', '36px'])
+                orient = rng.choice(['N', 'N', 'W'])  # Only 'N' and 'W' (never 'E')
+                pitch = resolve_pitch(size_preset)
 
-        try:
-            candidate_rects = render_text_placement(quote, start_col, col_span, ly, size_preset, orientation=orient)
-            check_no_overlap(candidate_rects, shapes, label=quote)
-        except ValueError:
-            continue
+                col_span = min_col_span_for_text(quote, pitch, orient)
+                if col_span > total_cols:
+                    continue
 
-        shapes.extend(candidate_rects)
-        placed += 1
+                text_h_um = (7 if orient == 'N' else (6 * len(quote) - 1)) * pitch
+                if y_max - text_h_um <= y_min:
+                    continue
 
-    print(f'[INFO] Scattered {placed}/{target_count} random quotes across cols 0..{total_cols - 1}.')
+                start_col = rng.randint(0, total_cols - col_span)
+                ly = snap(rng.uniform(y_min, y_max - text_h_um))
 
+                center_col = start_col + 0.5 * (col_span - 1)
+                center_y = ly + 0.5 * text_h_um
+                if rng.random() > nnw_keep_probability(center_col, center_y, total_cols=total_cols, max_y=y_max):
+                    continue
 
+                try:
+                    candidate_rects = render_text_placement(quote, start_col, col_span, ly, size_preset, orientation=orient)
+                    check_no_overlap(candidate_rects, shapes, label=quote)
+                except ValueError:
+                    continue
+
+            shapes.extend(candidate_rects)
+            placed_count += 1
+            placed_this = True
+            break
+
+        if not placed_this:
+            print(f'[WARN] Could not find non-overlapping space for quote: "{quote[:36]}..."')
+
+    print(f'[INFO] Placed {placed_count}/{len(unique_quotes)} unique quotes (zero duplicates).')
 
 def snap(val, grid=MFG_GRID):
     return round(round(val / grid) * grid, 4)
@@ -490,7 +574,7 @@ def check_no_overlap(new_rects, existing_rects, label=''):
             raise ValueError(f'Placement collision detected for "{label}"—adjust its local_y or start_col.')
 
 
-def build_geometry(assets_dir, random_quotes_count=62, seed=1958):
+def build_geometry(assets_dir,seed=1958):
     shapes = []
     max_col = 35  # Full 36-column width of your 1440.32 um 4x6 die
 
@@ -514,9 +598,15 @@ def build_geometry(assets_dir, random_quotes_count=62, seed=1958):
         shapes.extend(new_rects)
 
     # Pass 2: Randomly scatter quotes in remaining clear spaces (lower density in N-NW)
-    if random_quotes_count > 0 and RANDOM_QUOTES:
-        place_random_quotes(shapes, RANDOM_QUOTES, target_count=random_quotes_count,
-                            total_cols=max_col + 1, seed=seed)
+    if RANDOM_QUOTES:
+        place_random_quotes(
+            shapes,
+            RANDOM_QUOTES,
+            total_cols=max_col + 1,
+            wrap_width=40,
+            lines_per_col=2,   # 1 wrapped line per PDN track (set to 2 if you want tighter multi-track packing)
+            seed=seed,
+        )
 
     if not shapes:
         raise SystemExit('No geometry generated. Check your text placements or image paths.')
@@ -528,7 +618,7 @@ def build_geometry(assets_dir, random_quotes_count=62, seed=1958):
     num_cols = max_col + 1
     macro_w = snap(num_cols * PDN_PITCH_X + PDN_STRAP_W)
     macro_h = snap(max(r[3] for r in aligned) + 2.0)
-    return aligned, macro_w, macro_h, num_colsdef
+    return aligned, macro_w, macro_h, num_cols
 
 def write_m4_slotted_lef(lef_path, macro_name, width, height, num_cols):
     """
@@ -602,7 +692,7 @@ def main():
     args = parser.parse_args()
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
-    shapes, macro_w, macro_h, num_cols = build_geometry(args.assets,62,1958)
+    shapes, macro_w, macro_h, num_cols = build_geometry(args.assets,1958)
 
     lib = gdstk.Library(unit=1e-6, precision=1e-9)
     cell = lib.new_cell(args.name)
