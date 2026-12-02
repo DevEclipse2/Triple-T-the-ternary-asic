@@ -89,10 +89,10 @@ ART_PLACEMENTS = [
     ('Eclipse_Logo_49.png'          ,17, 1,125.0, 50, '69px', 'N', True, True),  # 36x36 px icon in col 1
     ('LiteNgine_Logo_49.png'        ,1, 1,80.0, 49, '69px', 'N', True, False),  # 36x36 px icon in col 1
     #('npl.png'              , 3, 2,20.0,117, '57px', 'N', True, True),  # 36x36 px icon in col 1
-    ('49_Pix_Ver.png'             ,14, 4,340.0,170, '69px', 'N', True, False),  # 36x36 px icon in col 1
-    ('Skinwalkers_41.png',14, 4, 40.0,179, '57px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
-    ('Hack_Yahu_41.png'          ,14, 4,190.0, 166,'57px', 'N', True, False),  # 57x57 px sprite in col 2
-    ('49px_Tigersoul.png'        ,10, 1 ,300.0, 71,'69px', 'N', True, False),  # 57x57 px sprite in col 2
+    ('49_Pix_Ver.png'               ,12, 4,340.0,170, '69px', 'N', True, False),  # 36x36 px icon in col 1
+    ('Skinwalkers_41.png'           ,12, 4, 40.0,179, '57px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
+    ('Hack_Yahu_41.png'             ,12, 4,190.0, 166,'57px', 'N', True, False),  # 57x57 px sprite in col 2
+    ('49px_Tigersoul.png'           ,10, 1 ,300.0, 71,'69px', 'N', True, False),  # 57x57 px sprite in col 2
 ]
 
 # ==============================================================================
