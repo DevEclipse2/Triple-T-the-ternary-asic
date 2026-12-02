@@ -91,8 +91,8 @@ ART_PLACEMENTS = [
     ('LiteNgine_Logo_49.png'        ,0, 1,70.0, 49, '69px', 'N', True, False),  # 36x36 px icon in col 1
     #('npl.png'              , 3, 2,20.0,117, '57px', 'N', True, True),  # 36x36 px icon in col 1
     ('Skinwalkers_41.png'           ,12, 4, 40.0,179, '57px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
-    ('Hack_Yahu_41.png'             ,12, 4,250.0,166,'57px', 'N', True, False),  # 57x57 px sprite in col 2
-    ('49_Pix_Ver.png'               ,12, 4,420.0,170, '69px', 'N', True, False),  # 36x36 px icon in col 1
+    ('Hack_Yahu_41.png'             ,12, 4,210.0,166,'57px', 'N', True, False),  # 57x57 px sprite in col 2
+    #('49_Pix_Ver.png'               ,12, 4,360.0,170, '69px', 'N', True, False),  # 36x36 px icon in col 1
     ('49px_Tigersoul.png'           ,3, 1,180.0, 71,'69px', 'N', True, False),  # 57x57 px sprite in col 2
 ]
 
