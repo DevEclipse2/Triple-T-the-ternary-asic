@@ -66,15 +66,16 @@ TEXT_PLACEMENTS = [
     ('TRIPLE-T'         , 0, 3, 46.0, '19px', 'N'),  # Bold 17.5 um tall banner spanning 3 columns
     ('2026'             , 0, 1, 30.0, '36px', 'N'),  # Medium 9.45 um tall subtitle spanning 3 columns
     ('WAITAN'           , 1, 1, 30.0, '36px', 'N'),  # Medium 9.45 um tall subtitle spanning 3 columns
-    ('SETUN1958'        , 0, 1, 20.0, '57px', 'N'),  # Fine 5.95 um tall micro-label in col 0
-    ('NIKOLAY'          , 2, 1, 40.0, '57px', 'N'),  # Fine 5.95 um tall micro-label in col 0
+    ('SETUN1958'        , 0, 1, 20.0, '69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
+    ('NIKOLAY'          , 2, 1, 40.0, '69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
     (' X '              , 2, 1, 30.0, '36px', 'N'),  # Fine 5.95 um tall micro-label in col 0
-    ('SERGEI'           , 2, 1, 20.0, '57px', 'N'),  # Fine 5.95 um tall micro-label in col 0
-    ('HI VIVIENNE!'     ,11, 5, 24.0,'19px', 'N'),  # Fine 5.95 um tall micro-label in col 0
+    ('SERGEI'           , 2, 1, 20.0, '69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
+    ('HI VIVIENNE!'     ,11, 5, 24.0, '19px', 'N'),  # Fine 5.95 um tall micro-label in col 0
     ('LV...'            , 8, 1, 127.0,'69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
-    ('XOXO'             , 9, 1, 44.0,'69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
-    ('WILL YOU BE THE ALICE TO MY JENSEN',6,4, 20.0,'69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
-    ('0XDEADBEEF'       ,9, 1, 316.0, '69px', 'N'),  # Hidden 4.97 um tall Easter-egg text in col 1
+    ('XOXO'             , 9, 1, 44.0, '69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
+    ('WILL YOU BE THE ALICE TO MY JENSEN',6,6, 20.0,'69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
+    ('    0X'       ,9, 1, 316.0, '69px', 'N'),  # Hidden 4.97 um tall Easter-egg text in col 1
+    ('DEADBEEF'       ,10, 1, 316.0, '69px', 'N'),  # Hidden 4.97 um tall Easter-egg text in col 1
 ]
 
 # 2. Image & Diorama Placements (supports '69px', '57px', '36px', '19px' + multi-column span)
