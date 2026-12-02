@@ -14,19 +14,20 @@ MIN_AREA = 0.150      # gf180mcu M4.3 min area is 0.144 um^2
 
 # --- Vertical Metal4 PDN Strap Alignment Constants (Matched to resolved.json) ---
 # In gf180mcuD / Tiny Tapeout, Metal4 PDN straps run VERTICALLY (North-South)
-PDN_PITCH_X = 38.870  # FP_PDN_VPITCH (um)
-PDN_VOFFSET = 16.320  # PDN_VOFFSET (um)
-PDN_STRAP_W = 2.000   # Vertical Metal4 strap width (um)
-PDN_CLEARANCE = 1.0   # Keepout margin on left/right of each Metal4 strap (um)
-# Clear vertical column width = 53.0 - 2.0 - 2*(1.0) = 49.0 um
-CHANNEL_WIDTH = PDN_PITCH_X - PDN_STRAP_W - 2 * PDN_CLEARANCE
+PDN_PITCH_X = 38.870    # PDN_VPITCH (um)
+PDN_VOFFSET = 16.320    # PDN_VOFFSET (um)
+# Each vertical PDN bundle is VDD (1.60) + VSPACING (1.70) + VSS (1.60) = 4.900 um wide!
+PDN_STRAP_W = 4.900     # PDN_VWIDTH * 2 + PDN_VSPACING (um)
+PDN_CLEARANCE = 0.600   # Keepout margin outside the VDD/VSS pair (> 2x M4.2a 0.28 um DRC)
+# Clear vertical channel width = 38.870 - 4.900 - 2*(0.600) = 32.770 um
+CHANNEL_WIDTH = round(PDN_PITCH_X - PDN_STRAP_W - 2 * PDN_CLEARANCE, 4)
 
 # --- Resolution Presets (Fitted to 49.0 um Clear PDN Column Width) ---
 SIZE_PRESETS = {
-    '19px': 1.835,  # 19 px * 1.835 um = 34.865 um (fits 19 pixels in 1 column!)
-    '36px': 0.965,  # 36 px * 0.965 um = 34.740 um (fits 36 pixels in 1 column; 0.645x0.645 um = 0.416 um^2 >= 0.150)
-    '69px': 0.710,  # this is 49 pixels but due to legacy reasons
-    '57px': 0.850,  # 41 px
+    '19px': 1.720,  # 19 px * 1.835 um = 34.865 um (fits 19 pixels in 1 column!)
+    '36px': 0.910,  # 36 px * 0.965 um = 34.740 um (fits 36 pixels in 1 column; 0.645x0.645 um = 0.416 um^2 >= 0.150)
+    '69px': 0.710,  # this is 46 pixels but due to legacy reasons
+    '57px': 0.850,  # 38 px
 }
 
 # --- Complete 5x7 Bitmap Font (A-Z, 0-9, Punctuation) ---
@@ -73,8 +74,9 @@ TEXT_PLACEMENTS = [
     ('HI VIVIENNE!'     ,11, 5, 24.0, '19px', 'N'),  # Fine 5.95 um tall micro-label in col 0
     ('LV...'            , 8, 1, 127.0,'69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
     ('XOXO'             , 9, 1, 44.0, '69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
-    ('WILL YOU BE THE ALICE TO MY JENSEN',6,6, 20.0,'69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
-    ('    0X'           ,9, 1, 316.0, '69px', 'N'),  # Hidden 4.97 um tall Easter-egg text in col 1
+    ('WILL YOU BE THE ALICE TO MY JENSEN',6,6, 20.0,'69px', 'E'),  # Fine 5.95 um tall micro-label in col 0
+    ('HELLO EVERYBODY MY NAME IS MULTIPLIER',4,6, 300.0,'69px', 'E'),  # Fine 5.95 um tall micro-label in col 0
+    ('      0X'         ,9, 1, 316.0, '69px', 'N'),  # Hidden 4.97 um tall Easter-egg text in col 1
     ('DEADBEEF'         ,10, 1, 316.0, '69px', 'N'),  # Hidden 4.97 um tall Easter-egg text in col 1
 ]
 
