@@ -64,7 +64,7 @@ GLYPHS = {
 # Format: (text, start_col, col_span, local_y, size_preset, orientation ('N','S','E','W'))
 # remember to stick to 17 tracks between 20 and 950
 TEXT_PLACEMENTS = [
-    ('TRIPLE-T'         , 0, 3, 46.0, '19px', 'N'),  # Bold 17.5 um tall banner spanning 3 columns
+    ('TRIPLE-T'         , 0, 4, 46.0, '19px', 'N'),  # Bold 17.5 um tall banner spanning 3 columns
     ('2026'             , 0, 1, 30.0, '36px', 'N'),  # Medium 9.45 um tall subtitle spanning 3 columns
     ('WAITAN'           , 1, 1, 30.0, '36px', 'N'),  # Medium 9.45 um tall subtitle spanning 3 columns
     ('SETUN58'          , 0, 1, 20.0, '69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
@@ -76,8 +76,8 @@ TEXT_PLACEMENTS = [
     ('XOXO'             , 9, 1, 44.0, '69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
     ('WILL YOU BE THE ALICE TO MY JENSEN',6,6, 20.0,'69px', 'E'),  # Fine 5.95 um tall micro-label in col 0
     ('HELLO EVERYBODY MY NAME IS MULTIPLIER',4,6, 300.0,'69px', 'E'),  # Fine 5.95 um tall micro-label in col 0
-    ('      0X'         ,9, 1, 316.0, '69px', 'N'),  # Hidden 4.97 um tall Easter-egg text in col 1
-    ('DEADBEEF'         ,10, 1, 316.0, '69px', 'N'),  # Hidden 4.97 um tall Easter-egg text in col 1
+    ('     0X'         ,9, 1, 316.0, '69px', 'N'),  # Hidden 4.97 um tall Easter-egg text in col 1
+    ('DEDBEEF'         ,10, 1, 316.0, '69px', 'N'),  # Hidden 4.97 um tall Easter-egg text in col 1
 ]
 
 # 2. Image & Diorama Placements (supports '69px', '57px', '36px', '19px' + multi-column span)
