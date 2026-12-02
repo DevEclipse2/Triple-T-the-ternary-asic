@@ -23,7 +23,8 @@ PROJECT_SOURCES = \
 	main/alu/simulated/bt_mul_4t.v \
 	main/alu/simulated/tritwise_1.v \
 	main/alu/simulated/tritwise_2.v \
-	main/alu/simulated/tritwise_3.v 
+	main/alu/simulated/tritwise_3.v \
+	silicon_art_macro_m4.v
 	
 ifneq ($(GATES),yes)
 
