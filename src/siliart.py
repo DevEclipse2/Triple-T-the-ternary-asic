@@ -3,6 +3,7 @@ from pathlib import Path
 import random
 import gdstk
 from PIL import Image, ImageDraw
+import textwrap
 
 ART_LAYER = 46        # Metal4 drawing in gf180mcuD
 ART_DATATYPE = 0
