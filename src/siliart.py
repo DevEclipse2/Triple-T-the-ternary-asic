@@ -490,7 +490,7 @@ def check_no_overlap(new_rects, existing_rects, label=''):
             raise ValueError(f'Placement collision detected for "{label}"—adjust its local_y or start_col.')
 
 
-def build_geometry(assets_dir, random_quotes_count=28, seed=1958):
+def build_geometry(assets_dir, random_quotes_count=62, seed=1958):
     shapes = []
     max_col = 35  # Full 36-column width of your 1440.32 um 4x6 die
 
@@ -528,45 +528,7 @@ def build_geometry(assets_dir, random_quotes_count=28, seed=1958):
     num_cols = max_col + 1
     macro_w = snap(num_cols * PDN_PITCH_X + PDN_STRAP_W)
     macro_h = snap(max(r[3] for r in aligned) + 2.0)
-    return aligned, macro_w, macro_h, num_colsdef build_geometry(assets_dir, random_quotes_count=28, seed=1958):
-    shapes = []
-    max_col = 35  # Full 36-column width of your 1440.32 um 4x6 die
-
-    for text, start_col, col_span, ly, size_preset, orient in TEXT_PLACEMENTS:
-        max_col = max(max_col, start_col + col_span - 1)
-        new_rects = render_text_placement(text, start_col, col_span, ly, size_preset, orientation=orient)
-        check_no_overlap(new_rects, shapes, label=text)
-        shapes.extend(new_rects)
-
-    for fname, start_col, col_span, ly, h_px, size_preset, orient, use_dither, invert in ART_PLACEMENTS:
-        max_col = max(max_col, start_col + col_span - 1)
-        img_path = assets_dir / fname
-        if not img_path.exists():
-            print(f'[WARN] Skipping missing image: {img_path}')
-            continue
-        new_rects = render_art_placement(
-            img_path, start_col, col_span, ly, h_px, size_preset,
-            orientation=orient, use_dither=use_dither, invert=invert
-        )
-        check_no_overlap(new_rects, shapes, label=fname)
-        shapes.extend(new_rects)
-
-    # Pass 2: Randomly scatter quotes in remaining clear spaces (lower density in N-NW)
-    if random_quotes_count > 0 and RANDOM_QUOTES:
-        place_random_quotes(shapes, RANDOM_QUOTES, target_count=random_quotes_count,
-                            total_cols=max_col + 1, seed=seed)
-
-    if not shapes:
-        raise SystemExit('No geometry generated. Check your text placements or image paths.')
-
-    min_y = min(r[1] for r in shapes)
-    shift_y = snap(2.0 - min_y)
-    aligned = [rect(l, b + shift_y, r - l, t - b) for l, b, r, t in shapes]
-
-    num_cols = max_col + 1
-    macro_w = snap(num_cols * PDN_PITCH_X + PDN_STRAP_W)
-    macro_h = snap(max(r[3] for r in aligned) + 2.0)
-    return aligned, macro_w, macro_h, num_cols
+    return aligned, macro_w, macro_h, num_colsdef
 
 def write_m4_slotted_lef(lef_path, macro_name, width, height, num_cols):
     """
@@ -640,7 +602,7 @@ def main():
     args = parser.parse_args()
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
-    shapes, macro_w, macro_h, num_cols = build_geometry(args.assets)
+    shapes, macro_w, macro_h, num_cols = build_geometry(args.assets,62,1958)
 
     lib = gdstk.Library(unit=1e-6, precision=1e-9)
     cell = lib.new_cell(args.name)
