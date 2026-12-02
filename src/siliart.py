@@ -167,6 +167,7 @@ ART_PLACEMENTS = [
     ('Hack_Yahu_38.png'             ,12, 4,210.0,166,'57px', 'N', True, False),  # 57x57 px sprite in col 2
     ('49_Pix_Ver.png'               ,12, 4,360.0,170, '69px', 'N', True, False),  # 36x36 px icon in col 1
     ('46px_Tigersoul.png'           ,3, 1,180.0, 71,'69px', 'N', True, False),  # 57x57 px sprite in col 2
+    ('kino.png'           ,8, 3,80.0, 138,'69px', 'N', True, False),  # 57x57 px sprite in col 2
 ]
 
 # ==============================================================================
