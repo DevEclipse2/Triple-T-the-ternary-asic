@@ -121,7 +121,14 @@ RANDOM_QUOTES = [
     'WHY ARE TERNARY ASICS BAD AT BASKETBALL? THEY ONLY KNOW HOW TO TRIBBLE!',
     'WEVE KNOWN EACH OTHER FOR A LONG TIME, SO IM FINALLY GONNA SAY IT TO ANYONE WHO CARES',
     'WHEN CAN I SEE YOU AGAIN?',
-    'WHERED ALL THE BYTES GO?'
+    'WHERED ALL THE BYTES GO?',
+    'GOD IS DEAD. HIS BLUBBER LIT A LAMP IN LONDON.', 
+    'A CRIME THATS NOT PERSECUTED MIGHT AS WELL NOT BE A CRIME. --MATPAT',
+    'A RETARD IN MOTION IS ALWAYS BETTER THAN A GENIUS AT REST.', 
+    'THERES PLENTY OF FISH IN THE SEA, BUT ONLY ONE WHITE WHALE.',
+    'BUNDED BY AD',
+    'TSANG TSANG TSANG SAHUR',
+    'SURE! HERE ARE TEN SILLY QUOTES TO PUT ON A SILICON CHIP, LET ME KNOW IF YOU NEED SOMETHING MORE LIGHTHEARTED, OR PLAYFUL!',
 ]
 # ==============================================================================
 # USER LAYOUT CONFIGURATION
@@ -153,7 +160,7 @@ TEXT_PLACEMENTS = [
 # Note: Width in pixels automatically scales to `col_span * preset_cols` (e.g. col_span=3 @ '69px' = 207 px wide!)
 ART_PLACEMENTS = [
     #('approved_01.png', 0, 1, 45.0, 19, '19px', 'N', True, False),  # 19x19 px icon in col 0
-    ('me.png'               , 7, 6,520.0, 228, '57px', 'N', True, False),  # 36x36 px icon in col 1
+    #('me.png'               , 7, 6,520.0, 228, '57px', 'N', True, False),  # 36x36 px icon in col 1
     ('hotel_main.png'        ,16, 1, 20.0,397, '69px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
     ('hotel_sign.png'        ,17, 1, 20.0,397, '69px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
     ('Cmp_Logo.png'                 ,17, 1, 20.0, 50, '69px', 'N', True, False),  # 36x36 px icon in col 1
@@ -165,7 +172,7 @@ ART_PLACEMENTS = [
     ('npl.png'              ,21, 3,100.0,117, '57px', 'N', True, True),  # 36x36 px icon in col 1
     ('Skw_38.png'           ,12, 4, 40.0,179, '57px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
     ('Hack_Yahu_38.png'             ,12, 4,210.0,166,'57px', 'N', True, False),  # 57x57 px sprite in col 2
-    ('49_Pix_Ver.png'               ,12, 4,360.0,170, '69px', 'N', True, False),  # 36x36 px icon in col 1
+    #('49_Pix_Ver.png'               ,12, 4,360.0,170, '69px', 'N', True, False),  # 36x36 px icon in col 1
     ('46px_Tigersoul.png'           ,3, 1,180.0, 71,'69px', 'N', True, False),  # 57x57 px sprite in col 2
     ('kino.png'           ,2, 3,280.0, 138,'69px', 'N', True, False),  # 57x57 px sprite in col 2
 ]
@@ -621,17 +628,42 @@ def build_geometry(assets_dir,seed=1958):
     macro_h = snap(max(r[3] for r in aligned) + 2.0)
     return aligned, macro_w, macro_h, num_cols
 
-def write_m4_slotted_lef(lef_path, macro_name, width, height, num_cols):
+def write_m4_slotted_lef(lef_path, macro_name, width, height, num_cols, shapes):
     """
-    Emits a LEF macro whose Metal4 OBS blockages exist ONLY inside the clear vertical columns
-    between vertical Metal4 PDN straps—leaving the vertical Metal4 strap corridors open
-    so OpenLane's PDN generator can drop vertical Metal4 straps and Via4s cleanly.
+    Emits compact, localized OBS Metal4 rectangles ONLY around actual placed artwork/text
+    within each PDN column channel, leaving all empty regions open for Metal4 routing.
     """
     obs_lines = ['    LAYER Metal4 ;']
+    merge_gap = 4.0  # Merge vertical clusters within 4.0 um to keep LEF concise
+
     for col in range(num_cols):
         ch_left = snap(col * PDN_PITCH_X + PDN_STRAP_W + PDN_CLEARANCE)
         ch_right = snap((col + 1) * PDN_PITCH_X - PDN_CLEARANCE)
-        obs_lines.append(f'      RECT {ch_left:.3f} 0.000 {ch_right:.3f} {height:.3f} ;')
+
+        # Collect all shapes intersecting this column's clear channel
+        col_rects = [
+            (max(ch_left, l - MIN_SPACE), max(0.0, b - MIN_SPACE),
+             min(ch_right, r + MIN_SPACE), min(height, t + MIN_SPACE))
+            for l, b, r, t in shapes
+            if r > ch_left and l < ch_right
+        ]
+        if not col_rects:
+            continue
+
+        # Sort bottom-to-top and merge vertically close intervals into compact OBS blocks
+        col_rects.sort(key=lambda rect_coords: rect_coords[1])
+        merged = []
+        for l, b, r, t in col_rects:
+            if not merged or b > merged[-1][3] + merge_gap:
+                merged.append([l, b, r, t])
+            else:
+                merged[-1][0] = min(merged[-1][0], l)
+                merged[-1][1] = min(merged[-1][1], b)
+                merged[-1][2] = max(merged[-1][2], r)
+                merged[-1][3] = max(merged[-1][3], t)
+
+        for l, b, r, t in merged:
+            obs_lines.append(f'      RECT {snap(l):.3f} {snap(b):.3f} {snap(r):.3f} {snap(t):.3f} ;')
 
     lef_content = '\n'.join([
         'VERSION 5.7 ;',
@@ -653,7 +685,6 @@ def write_m4_slotted_lef(lef_path, macro_name, width, height, num_cols):
         '',
     ])
     lef_path.write_text(lef_content)
-
 
 def render_preview_png(png_path, shapes, width, height, num_cols, px_per_um=32):
     """Renders the Metal4 silicon art alongside the simulated vertical Metal4 PDN power straps."""
@@ -705,7 +736,7 @@ def main():
     lib.write_gds(gds_path)
 
     lef_path = args.out_dir / f'{args.name}.lef'
-    write_m4_slotted_lef(lef_path, args.name, macro_w, macro_h, num_cols)
+    write_m4_slotted_lef(lef_path, args.name, macro_w, macro_h, num_cols, shapes)
 
     png_path = args.out_dir / f'{args.name}_preview.png'
     render_preview_png(png_path, shapes, macro_w, macro_h, num_cols, px_per_um=args.px_per_um)
