@@ -4,7 +4,6 @@ from pathlib import Path
 import gdstk
 from PIL import Image, ImageDraw
 
-# --- GF180MCU Metal4 (Layer 46/0) Safe DRC & Grid Constants (in microns) ---
 ART_LAYER = 46        # Metal4 drawing in gf180mcuD
 ART_DATATYPE = 0
 MFG_GRID = 0.005      # gf180mcu 5 nm manufacturing grid
@@ -13,10 +12,11 @@ MIN_WIDTH = 0.32      # gf180mcu M4.1 min width is 0.28 um
 MIN_SPACE = 0.32      # gf180mcu M4.2a min space is 0.28 um
 MIN_AREA = 0.150      # gf180mcu M4.3 min area is 0.144 um^2
 
-# --- Vertical Metal4 PDN Strap Alignment Constants ---
+# --- Vertical Metal4 PDN Strap Alignment Constants (Matched to resolved.json) ---
 # In gf180mcuD / Tiny Tapeout, Metal4 PDN straps run VERTICALLY (North-South)
-PDN_PITCH_X = 53.0    # Horizontal pitch between vertical Metal4 power straps (um)
-PDN_STRAP_W = 2.0     # Vertical Metal4 strap width (um)
+PDN_PITCH_X = 38.870  # FP_PDN_VPITCH (um)
+PDN_VOFFSET = 16.320  # PDN_VOFFSET (um)
+PDN_STRAP_W = 2.000   # Vertical Metal4 strap width (um)
 PDN_CLEARANCE = 1.0   # Keepout margin on left/right of each Metal4 strap (um)
 # Clear vertical column width = 53.0 - 2.0 - 2*(1.0) = 49.0 um
 CHANNEL_WIDTH = PDN_PITCH_X - PDN_STRAP_W - 2 * PDN_CLEARANCE
@@ -89,9 +89,9 @@ ART_PLACEMENTS = [
     ('Eclipse_Logo_49.png'          ,17, 1,125.0, 50, '69px', 'N', True, True),  # 36x36 px icon in col 1
     ('LiteNgine_Logo_49.png'        ,1, 1,80.0, 49, '69px', 'N', True, False),  # 36x36 px icon in col 1
     #('npl.png'              , 3, 2,20.0,117, '57px', 'N', True, True),  # 36x36 px icon in col 1
-    ('49_Pix_Ver.png'               ,12, 4,350.0,170, '69px', 'N', True, False),  # 36x36 px icon in col 1
+    ('49_Pix_Ver.png'               ,12, 4,450.0,170, '69px', 'N', True, False),  # 36x36 px icon in col 1
     ('Skinwalkers_41.png'           ,12, 4, 40.0,179, '57px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
-    ('Hack_Yahu_41.png'             ,12, 4,225.0,166,'57px', 'N', True, False),  # 57x57 px sprite in col 2
+    ('Hack_Yahu_41.png'             ,12, 4,260.0,166,'57px', 'N', True, False),  # 57x57 px sprite in col 2
     ('49px_Tigersoul.png'           ,3, 1,240.0, 71,'69px', 'N', True, False),  # 57x57 px sprite in col 2
 ]
 
