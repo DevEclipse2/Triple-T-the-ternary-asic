@@ -66,7 +66,7 @@ TEXT_PLACEMENTS = [
     ('TRIPLE-T'         , 0, 3, 46.0, '19px', 'N'),  # Bold 17.5 um tall banner spanning 3 columns
     ('2026'             , 0, 1, 30.0, '36px', 'N'),  # Medium 9.45 um tall subtitle spanning 3 columns
     ('WAITAN'           , 1, 1, 30.0, '36px', 'N'),  # Medium 9.45 um tall subtitle spanning 3 columns
-    ('SETUN1958'        , 0, 1, 20.0, '69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
+    ('SETUN58'          , 0, 1, 20.0, '69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
     ('NIKOLAY'          , 2, 1, 40.0, '69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
     (' X '              , 2, 1, 30.0, '36px', 'N'),  # Fine 5.95 um tall micro-label in col 0
     ('SERGEI'           , 2, 1, 20.0, '69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
@@ -74,8 +74,8 @@ TEXT_PLACEMENTS = [
     ('LV...'            , 8, 1, 127.0,'69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
     ('XOXO'             , 9, 1, 44.0, '69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
     ('WILL YOU BE THE ALICE TO MY JENSEN',6,6, 20.0,'69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
-    ('    0X'       ,9, 1, 316.0, '69px', 'N'),  # Hidden 4.97 um tall Easter-egg text in col 1
-    ('DEADBEEF'       ,10, 1, 316.0, '69px', 'N'),  # Hidden 4.97 um tall Easter-egg text in col 1
+    ('    0X'           ,9, 1, 316.0, '69px', 'N'),  # Hidden 4.97 um tall Easter-egg text in col 1
+    ('DEADBEEF'         ,10, 1, 316.0, '69px', 'N'),  # Hidden 4.97 um tall Easter-egg text in col 1
 ]
 
 # 2. Image & Diorama Placements (supports '69px', '57px', '36px', '19px' + multi-column span)
@@ -88,12 +88,12 @@ ART_PLACEMENTS = [
     ('Cmp_Logo.png'                 ,17, 1, 20.0, 50, '69px', 'N', True, False),  # 36x36 px icon in col 1
     ('Glucose.png'                  ,17, 1, 75.0, 49, '69px', 'N', True, False),  # 36x36 px icon in col 1
     ('Eclipse_Logo_49.png'          ,17, 1,125.0, 50, '69px', 'N', True, True),  # 36x36 px icon in col 1
-    ('LiteNgine_Logo_49.png'        ,1, 1,80.0, 49, '69px', 'N', True, False),  # 36x36 px icon in col 1
+    ('LiteNgine_Logo_49.png'        ,0, 1,70.0, 49, '69px', 'N', True, False),  # 36x36 px icon in col 1
     #('npl.png'              , 3, 2,20.0,117, '57px', 'N', True, True),  # 36x36 px icon in col 1
-    ('49_Pix_Ver.png'               ,12, 4,450.0,170, '69px', 'N', True, False),  # 36x36 px icon in col 1
+    ('49_Pix_Ver.png'               ,12, 4,380.0,170, '69px', 'N', True, False),  # 36x36 px icon in col 1
     ('Skinwalkers_41.png'           ,12, 4, 40.0,179, '57px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
-    ('Hack_Yahu_41.png'             ,12, 4,260.0,166,'57px', 'N', True, False),  # 57x57 px sprite in col 2
-    ('49px_Tigersoul.png'           ,3, 1,240.0, 71,'69px', 'N', True, False),  # 57x57 px sprite in col 2
+    ('Hack_Yahu_41.png'             ,12, 4,240.0,166,'57px', 'N', True, False),  # 57x57 px sprite in col 2
+    ('49px_Tigersoul.png'           ,3, 1,180.0, 71,'69px', 'N', True, False),  # 57x57 px sprite in col 2
 ]
 
 # ==============================================================================
