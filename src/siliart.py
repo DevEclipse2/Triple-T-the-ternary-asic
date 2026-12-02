@@ -93,7 +93,7 @@ ART_PLACEMENTS = [
     ('Eclipse_Logo_49.png'          ,17, 1,125.0, 46, '69px', 'N', True, True),  # 36x36 px icon in col 1
     ('LiteNgine_Logo_49.png'        ,0, 1,40.0, 49, '69px', 'N', True, False),  # 36x36 px icon in col 1
     ('Kilroy.png'                   ,0, 1,130.0, 49, '69px', 'N', True, False),  # 36x36 px icon in col 1
-    ('Ultimate_Eye_Test.png'        ,1, 1,70.0, 148, '69px', 'N', True, False),  # 36x36 px icon in col 1
+    ('Ultimate_Eye_Test.png'        ,1, 1,70.0, 148, '69px', 'N', True, True),  # 36x36 px icon in col 1
     #('npl.png'              , 3, 2,20.0,117, '57px', 'N', True, True),  # 36x36 px icon in col 1
     ('Skw_38.png'           ,12, 4, 40.0,179, '57px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
     ('Hack_Yahu_38.png'             ,12, 4,210.0,166,'57px', 'N', True, False),  # 57x57 px sprite in col 2
