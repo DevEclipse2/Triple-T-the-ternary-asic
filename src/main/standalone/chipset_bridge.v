@@ -235,6 +235,7 @@ module chipset_bridge (
         if (!rst_n) begin
             bstate           <= B_WAIT_BOOT;
             intake_src       <= DEV_FLASH;
+            alt_bank         <= 1'b0;
             saved_intake_src <= DEV_FLASH;
             stg_idx          <= 4'd0;
             stg_lo_pending   <= 1'b0;
@@ -442,7 +443,6 @@ module chipset_bridge (
                                     end
                                     4'b1001: begin wait_sel <= 4'b0110; rx_to_stg <= 1'b0; bstate <= B_WAIT_DEV; end
                                     4'b1110: begin ref_cnt <= 4'd8; bstate <= B_OPI_REFRESH; end
-                                    default: bstate <= B_FETCH_WORD;
                                     4'b1111: begin
                                         alt_bank <= 1'b1;
                                         bstate   <= B_FETCH_WORD;

@@ -408,10 +408,11 @@ module tt_um_triple_t_devEclipse2 (
         .q1_busy           (q1_busy),     .q1_ready      (q1_ready),      .q1_rx_data    (q1_rx_data),
         .s1_latch_en       (s1_latch_en), .s1_latch_data (s1_latch_data), .s1_latch_bits (s1_latch_bits),
         .s1_tx_start       (s1_tx_start), .s1_rx_start   (s1_rx_start),   .s1_clr_rdy    (s1_clr_rdy),
-        .s1_busy           (s1_busy),     .s1_ready      (s1_ready),      .s1_rx_data    (s1_rx_data)
+        .s1_busy           (s1_busy),     .s1_ready      (s1_ready),      .s1_rx_data    (s1_rx_data),
+        .alt_bank(cmd_bank)
     );
 
-    
+    wire cmd_bank;
     //rejoyce it passed
     //brainssss....
     wire [2:0]  alu_command, tritwise_command, tritshift_tritwise_command;
@@ -424,6 +425,7 @@ module tt_um_triple_t_devEclipse2 (
     silicon_art_macro_m4 u_silicon_art ();
 
     brains u_brains (
+        .mode_switch                (cmd_bank),
         .clk                        (clk),
         .rst_n                      (sys_rst_n),
         .core_ce                    (core_ce_brain),
