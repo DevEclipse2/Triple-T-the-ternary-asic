@@ -131,7 +131,7 @@
                 since its 24 pins with 8 dedicated inputs and outputs, they drop into 16 perfectly (ui_in can be read perfectly even if it's mode is not actively set )
                 use pin set on uio[i] sets uio_oe[i] = 1 (output) and writes the bit; pin read on uio[i] sets uio_oe[i] = 0 (input) first
         1011 : spi device read data to staging buffer (3 bit address, lsb is non blocking/ blocking transmit),  4 bit staging buffer address
-        1110 :  
+        1110 : 
 
         3 param
         0111 : conditional 3 way jump, param 0 is {3 trit address,1 bit use mask}, param 1 is pc switch if it's unknown, param 2 is pc switch if it's false, and the program proceeds normally if it's true
@@ -158,9 +158,9 @@ module tt_um_triple_t_devEclipse2 (
     input  wire       rst_n
 );
 
-    // -------------------------------------------------------------------------
-    // Component 1: Clock, Reset, CDC, & Zero-FF Address Wall
-    // -------------------------------------------------------------------------
+
+    //clock wall
+    //like the blackwall
     wire        sys_rst_n, clk_div4;
     wire        pure_if_mode, host_hsk_sync, bus_rdy_sync, bus_rdy_rise;
     wire        latch_psram_base;
@@ -196,9 +196,8 @@ module tt_um_triple_t_devEclipse2 (
         .core_ce_bridge(core_ce_bridge)
     );
 
-    // -------------------------------------------------------------------------
-    // Component 2: OctalRAM OSPI Controller (Fixed 2LC / 4.7k pull-down DQSM)
-    // -------------------------------------------------------------------------
+
+    //hate working on this one
     wire        opi_req, opi_rw, opi_short_2b, opi_done;
     wire [23:0] opi_addr;
     wire [47:0] opi_wdata, opi_rdata;

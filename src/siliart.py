@@ -142,6 +142,8 @@ RANDOM_QUOTES = [
     'HELLO EVERYBODY MY NAME IS MULTIPLIER',
     'GOTCHA NOSE!',
     'WILL YOU BE THE ALICE TO MY JENSEN',
+    'ONLY B I WANT IS TO B WITH U',
+    'ITS NOT ABOUT THE BOOKS U READ, BUT THE TAPES YOU OUT',
     'SURE! HERE ARE TEN SILLY QUOTES TO PUT ON A SILICON CHIP, LET ME KNOW IF YOU NEED SOMETHING MORE LIGHTHEARTED, OR PLAYFUL!',
 ]
 # ==============================================================================
@@ -189,7 +191,7 @@ ART_PLACEMENTS = [
 ]
 
 # ==============================================================================
-def nnw_keep_probability(col, y, total_cols=36, max_y=730.0):
+def nnw_keep_probability(col, y, total_cols=36, max_y=1100.0):
     """Returns acceptance probability in [0.15, 1.0], tapering down in the North-to-Northwest corner."""
     u = max(0.0, min(1.0, col / max(1, total_cols - 1)))  # 0 = West, 1 = East
     v = max(0.0, min(1.0, y / max_y))                     # 0 = South, 1 = North
@@ -262,7 +264,7 @@ def render_wrapped_west_passage(lines, start_col, ly, size_preset='69px', lines_
     return rects
 
 
-def place_random_quotes(shapes, quotes, total_cols=36, y_min=20.0, y_max=730.0,
+def place_random_quotes(shapes, quotes, total_cols=36, y_min=20.0, y_max=1100.0,
                         wrap_width=40, lines_per_col=1, seed=1958):
     """
     Second-pass unique quote & long-sentence placer:

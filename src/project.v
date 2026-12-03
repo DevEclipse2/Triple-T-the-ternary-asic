@@ -27,7 +27,7 @@ module tt_um_triple_t_devEclipse2 (
 
   // List all unused inputs to prevent warnings
   wire _unused = &{ena, clk, rst_n, 1'b0};
-/*
+/*  
   // The (* keep *) attribute stops the synthesizer from deleting or renaming these wires.
     
     // 1.65V Mid-Rail (VDD/2) sourced from external pin ua[0]

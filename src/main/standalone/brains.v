@@ -3,8 +3,12 @@ module brains(
     input wire clk,
     input wire rst_n,
 
-    input  wire        core_ce,          
-    // Bridge Sideband Read Ports (combinational, alias-aware)
+
+    //25% duty cycle
+    input  wire        core_ce,   
+    input  wire        mode_switch,
+
+    //sideband read writes
     input  wire [3:0]  sb_rd_12t_addr_a,
     input  wire [3:0]  sb_rd_12t_addr_b,
     output wire [23:0] sb_rd_12t_data_a,
@@ -27,7 +31,6 @@ module brains(
     input  wire        sb_pc_pop,        // PC <= reg0_stack_pc
     input  wire        sb_pc_load,       // PC <= sb_wr_12t_data (3-way jump)
     input  wire        sb_pc_inc,        // PC <= PC + 1
-
 
     input  wire [3:0]  cmd,
     input  wire [3:0]  param_0,
@@ -96,13 +99,10 @@ module brains(
     reg [23:0] gp_reg_12, gp_reg_13, gp_reg_14;
     reg [23:0] stack_pc;
 
-    // -------------------------------------------------------------------------
-    // Alias / Mask Buffers
-    // -------------------------------------------------------------------------
     reg [23:0] am_buff_12t;
     reg [7:0]  am_buff_4t;
     reg [1:0]  am_buff_1t;
-    reg [3:0]  alias_addr_12t;   // 4'd0 = inactive (buffer acts as mask)
+    reg [3:0]  alias_addr_12t;   // 4'd15 = inactive (buffer acts as mask)
     reg [2:0]  alias_addr_4t;
     reg [2:0]  alias_addr_1t;
     reg        alias_active_4t;
@@ -248,13 +248,13 @@ module brains(
         end
     endfunction
 
-    // -------------------------------------------------------------------------
-    // Shared Read Address Decode & Read Muxes
-    // -------------------------------------------------------------------------
+
+    //decode
     reg [3:0] rd_addr_12t;
     reg [2:0] rd_addr_4t_a, rd_addr_4t_b, rd_addr_4t_c;
     reg [2:0] rd_addr_1t_a, rd_addr_1t_b;
 
+    //decode 
     always @(*) begin
         rd_addr_12t  = 4'd0;
         rd_addr_4t_a = 3'd0;
@@ -304,6 +304,10 @@ module brains(
                 rd_addr_12t  = param_0;
                 rd_addr_4t_a = param_1[0] ? param_0[3:1] : param_1[3:1];
                 rd_addr_1t_a = param_1[3:1];
+            end
+            4'b0111: begin
+                rd_addr_12t  = param_0;
+                rd_addr_4t_a = param_1[3:1];
             end
 
             default: ;
@@ -385,10 +389,11 @@ module brains(
         wr_addr_12t = 4'd0;
         case (cmd)
             4'b0010: if (param_0 == 4'b0000 || param_0 == 4'b0010 ||
-                         param_0 == 4'b0101 || (param_0 == 4'b1101 && param_1[1:0] == 2'b00))
+                         param_0 == 4'b0101 || (param_0 == 4'b1101 && param_1[1:0] == 2'b00) || mode_switch && param_0 == 4'b0100)
                          wr_addr_12t = param_2;
             4'b1100: if (!param_1[0] && param_2[0])
                          wr_addr_12t = param_0;
+            4'b0111: if (mode_switch) wr_addr_12t = param_2;
             default: ;
         endcase
     end
@@ -411,7 +416,7 @@ module brains(
                 wr_en_4t   = 1'b1;
             end
             4'b0010: if (param_0 == 4'b0100 || param_0 == 4'b0110 ||
-                        (param_0 == 4'b1101 && param_1[1:0] == 2'b01)) begin
+                        (param_0 == 4'b1101 && param_1[1:0] == 2'b01)||mode_switch && param_0 == 4'b1000 && !param_2[0]) begin
                 wr_addr_4t = param_2[3:1];
                 wr_en_4t   = 1'b1;
             end
@@ -451,9 +456,6 @@ module brains(
     );
     wire sub_alias_stall = hazard_12t_vs_4t || hazard_12t_vs_1t || hazard_4t_vs_1t;
 
-    // -------------------------------------------------------------------------
-    // Register Write & Alias Commit Tasks
-    // -------------------------------------------------------------------------
     task write_any_reg_12t;
         input        use_mask;
         input        w_allow;
@@ -579,9 +581,53 @@ module brains(
         end
     endtask
 
-    // -------------------------------------------------------------------------
-    // Main ISA Execution FSM
-    // -------------------------------------------------------------------------
+    //takes thing and badabing bada boom
+function signed [6:0] trit4_to_s7;
+    input [7:0] t4;
+    reg signed [6:0] d0, d1, d2, d3;
+    begin
+        //you can use this for other things, such as converting 4 trits to binary
+        d0 = t4[1] ? 7'sd0 : (t4[0] ? 7'sd1  : -7'sd1);
+        d1 = t4[3] ? 7'sd0 : (t4[2] ? 7'sd3  : -7'sd3);
+        d2 = t4[5] ? 7'sd0 : (t4[4] ? 7'sd9  : -7'sd9);
+        d3 = t4[7] ? 7'sd0 : (t4[6] ? 7'sd27 : -7'sd27);
+        trit4_to_s7 = d0 + d1 + d2 + d3;
+    end
+endfunction
+
+function [23:0] barrel_rshift_12t;
+    input [23:0] val;
+    input [7:0]  amt_4t;
+    reg signed [6:0] s_val;
+    reg [3:0]        sh;
+    reg [23:0]       st0, st1, st2;
+    begin
+        s_val = trit4_to_s7(amt_4t);
+        //clamp <= 0 to 0; clamp >= 12 to 12 (4'b1100 shifts all 12 trits -> 24'hAAAAAA)
+        sh    = (s_val <= 7'sd0)  ? 4'd0  :
+                (s_val >= 7'sd12) ? 4'd12 : s_val[3:0];
+
+        st0               = sh[0] ? {2'b10,    val[23:2]}  : val;
+        st1               = sh[1] ? {4'hA,     st0[23:4]}  : st0;
+        st2               = sh[2] ? {8'hAA,    st1[23:8]}  : st1;
+        barrel_rshift_12t = sh[3] ? {16'hAAAA, st2[23:16]} : st2;
+    end
+endfunction
+
+
+function [23:0] to_mono_12t;
+    input [23:0] v;
+    integer k;
+    begin
+        for (k = 0; k < 12; k = k + 1)
+            to_mono_12t[k*2 +: 2] = {(~v[k*2+1] & v[k*2]), v[k*2+1]};
+    end
+endfunction
+
+wire [23:0] cmp_a = to_mono_12t(tmp_12t_lat);
+wire [23:0] cmp_b = to_mono_12t(shared_rd_12t);
+wire [1:0]  cmp_res = (cmp_a == cmp_b) ? 2'b10 : (cmp_a > cmp_b) ? 2'b01 : 2'b00;
+
     always @(posedge clk) begin
         if (!rst_n) begin
             execute_stage              <= 2'b00;
@@ -767,6 +813,25 @@ module brains(
                                         cmd_done       <= 1'b0;
                                     end
                                 end
+                                4'b0100: begin
+                                    if(mode_switch) begin
+                                        //first check if the modes are right
+                                        //its not necessary but it's safe
+                                        //then if the alias is not active, do a funny
+                                        if (alias_addr_12t == 4'd15) begin
+                                            if (write_allow) begin
+                                                alias_addr_12t <= param_1;
+                                                //flips it around
+                                                am_buff_12t <= {shared_rd_12t[1:0],shared_rd_12t[3:2],shared_rd_12t[5:4],shared_rd_12t[7:6],shared_rd_12t[9:8],shared_rd_12t[11:10],shared_rd_12t[13:12],shared_rd_12t[15:14],shared_rd_12t[17:16],shared_rd_12t[19:18],shared_rd_12t[21:20],shared_rd_12t[23:22]};
+                                            end
+                                        end else begin
+                                            do_housekeeping = 1'b1;
+                                            execute_stage  <= 2'b01;
+                                            cmd_done       <= 1'b0;
+                                        end
+                                    end
+                                end
+                                
                                 // FREE: 0000, 0100, 1001, 1010, 1011, 1100, 1101, 1110, 1111
                                 default: ;
                             endcase
@@ -802,7 +867,37 @@ module brains(
                                     alu_t4_b      <= shared_rd_4t_b;
                                     execute_stage <= 2'b01;
                                 end
-                                // FREE: 1000, 1001, 1010, 1011, 1110
+                                4'b1000: begin
+                                    if(mode_switch) begin
+                                        if(param_2[0]) begin
+                                            //switch to 4 trit mode
+                                            //save shift result to 1 trit flag loc
+                                            //two piece mcnugget solution
+                                            if(write_allow)begin
+                                                if(shared_rd_4t_a[3]) begin
+                                                    write_any_reg_1t(1'b0,1'b1,param_2[3:1],2'b00); 
+                                                end else if(shared_rd_4t_a[5]) begin
+                                                    write_any_reg_1t(1'b0,1'b1,param_2[3:1],2'b10); 
+                                                end
+                                                else begin
+                                                    write_any_reg_1t(1'b0,1'b1,param_2[3:1],2'b01); 
+                                                end
+                                                cmd_done   <= 1'b1;
+                                            end
+                                        end else begin
+                                            if (alias_active_4t) begin
+                                                do_housekeeping = 1'b1;
+                                            end
+                                            execute_stage <= 2'b01;
+                                            tmp_12t_lat   <= shared_rd_12t;
+                                        end
+                                    end
+                                end
+                                4'b1110: begin
+                                    tmp_12t_lat   <= shared_rd_12t;
+                                    execute_stage <= 2'b01;
+                                end
+                                // FREE: 1001, 1010, 1011, 1110
                                 default: begin
                                     cmd_done   <= 1'b1;
                                 end
@@ -818,7 +913,8 @@ module brains(
                             execute_stage <= 2'b01;
                         end
 
-                        4'b0100: begin // Reworked MAC (Multiply-Accumulate & Pump)
+                        4'b0100: begin
+                            //mac cannons? in atmosphere?
                             alu_command   <= 3'd2;
                             alu_t4_a      <= (param_0[0] && !alias_active_4t) ? apply_mask_4t(shared_rd_4t_a, am_buff_4t) : shared_rd_4t_a;
                             alu_t4_b      <= (param_1[0] && !alias_active_4t) ? apply_mask_4t(shared_rd_4t_b, am_buff_4t) : shared_rd_4t_b;
@@ -861,7 +957,10 @@ module brains(
                         4'b1011, 4'b1100: begin // 4t Imm Load / Slice Transfer
                             execute_stage <= 2'b01;
                         end
-
+                        4'b0111: begin
+                            tmp_12t_lat   <= barrel_rshift_12t(shared_rd_12t, shared_rd_4t_a);
+                            execute_stage <= 2'b01;
+                        end 
                         // FREE TOP-LEVEL OPS: 0111, 1101, 1110, 1111
                         default: begin
                             cmd_done   <= 1'b1;
@@ -936,6 +1035,12 @@ module brains(
                                         am_buff_1t        <= shared_rd_1t_a;
                                         mask_1t_singleuse <= ~param_1[0];
                                     end
+                                    4'b0100: begin
+                                        if(mode_switch) begin
+                                        alias_addr_12t <= param_1;
+                                        am_buff_12t <= {shared_rd_12t[1:0],shared_rd_12t[3:2],shared_rd_12t[5:4],shared_rd_12t[7:6],shared_rd_12t[9:8],shared_rd_12t[11:10],shared_rd_12t[13:12],shared_rd_12t[15:14],shared_rd_12t[17:16],shared_rd_12t[19:18],shared_rd_12t[21:20],shared_rd_12t[23:22]};                                            
+                                        end
+                                    end
                                     default: ;
                                 endcase
                             end
@@ -982,6 +1087,86 @@ module brains(
                                         alias_active_1t <= 1'b1;
                                         write_any_reg_1t(1'b0, 1'b1, param_1[3:1], shared_rd_1t_b);
                                     end
+                                    4'b1000: begin
+                                        // alignment of mantissa and write out the result
+                                        //make sure to use the proper address
+                                        
+                                            //so we go from lsb to msb and find the first one that isn't 0
+                                            //first using our handy graph we assign the mappings
+                                            //absolutely diabolical setup here
+                                            //we use MASK and data
+                                            //mask, wen,
+                                            //mask is used here for the general mapping
+                                            //combinational readouts first
+                                            //if any trit less than 5 is not 0
+                                        if(mode_switch)begin
+                                            am_buff_4t[7:6] = 2'b00;
+                                            if(!tmp_12t_lat[1] | !tmp_12t_lat[3] | !tmp_12t_lat[5] | !tmp_12t_lat[7] | !tmp_12t_lat[9]) begin
+                                                am_buff_4t[5:4] = 2'b10;
+                                                //trit2 is now 0
+                                                //if any trit 0 or trit 1 is not 0
+                                                if(!tmp_12t_lat[1] | !tmp_12t_lat[3]) begin
+                                                    am_buff_4t[3:2] = 2'b10;
+                                                    //trit 1 is now 0
+                                                    if(!tmp_12t_lat[1])begin
+                                                        am_buff_4t[1:0] = 2'b10;
+                                                    end
+                                                    else begin
+                                                        am_buff_4t[1:0] = 2'b01;
+                                                    end
+                                                end
+                                                else begin
+                                                    am_buff_4t[3:2] = 2'b11;
+                                                    //3 possible outcomes
+                                                    if(!tmp_12t_lat[5])begin
+                                                        am_buff_4t[1:0] = 2'b00;
+                                                    end
+                                                    else if (!tmp_12t_lat[7])begin
+                                                        am_buff_4t[1:0] = 2'b10;
+                                                    end
+                                                    else begin
+                                                        am_buff_4t[1:0] = 2'b01;
+                                                    end
+                                                end
+                                            end else begin
+
+                                                am_buff_4t[5:4] = 2'b01;
+                                                //else trit 2 is now +1 
+                                                if(!tmp_12t_lat[11] | !tmp_12t_lat[13] | !tmp_12t_lat[15]) begin
+                                                    am_buff_4t[3:2] = 2'b00;
+                                                    if(!tmp_12t_lat[11])begin
+                                                        am_buff_4t[1:0] = 2'b00;
+                                                    end
+                                                    else if (!tmp_12t_lat[13])begin
+                                                        am_buff_4t[1:0] = 2'b10;
+                                                    end
+                                                    else begin
+                                                        am_buff_4t[1:0] = 2'b01;
+                                                    end
+                                                end else if (!tmp_12t_lat[17] | !tmp_12t_lat[19] | !tmp_12t_lat[21])begin
+                                                    am_buff_4t[3:2] = 2'b10;
+
+                                                    if(!tmp_12t_lat[17])begin
+                                                        am_buff_4t[1:0] = 2'b00;
+                                                    end
+                                                    else if (!tmp_12t_lat[19])begin
+                                                        am_buff_4t[1:0] = 2'b10;
+                                                    end
+                                                    else begin
+                                                        am_buff_4t[1:0] = 2'b01;
+                                                    end
+                                                end else begin
+                                                    am_buff_4t[3:0] = 4'b0100; //just one combination
+                                                end
+                                            end
+                                            //2nd param store addr
+                                            write_any_reg_4t(1'b1,1'b1,param_2[3:1],8'b01010101);
+                                        end
+                                    end
+                                    4'b1110: begin
+                                        //unleash the compare op
+                                        write_any_reg_1t (1'b0, 1'b1, 3'b000, cmp_res);
+                                    end
                                     4'b1100: begin // Generate Mask into am_buff_12t
                                         if (param_1 == 4'd0) begin
                                         end else begin
@@ -1010,7 +1195,15 @@ module brains(
                             cmd_done      <= 1'b1;
 
                         // 4t Imm Load (1011) & Slice Transfer (1100)
-                        end else begin
+                        end else if(cmd == 4'b0111)begin
+                            if (write_allow) begin
+                                write_any_reg_12t(param_1[0], 1'b1, param_2, tmp_12t_lat);
+                                if (param_1[0] && mask_12t_singleuse) am_buff_12t <= 24'h555555;
+                            end
+                            execute_stage <= 2'b00;
+                            cmd_done      <= 1'b1;
+                        end
+                        else begin
                             if (write_allow && cmd == 4'b1011) begin
                                 write_any_reg_4t(param_2[0], 1'b1, param_2[3:1], {param_0, param_1});
                                 if (param_2[0] && mask_4t_singleuse) am_buff_4t <= 8'h55;
