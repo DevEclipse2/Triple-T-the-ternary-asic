@@ -174,8 +174,8 @@ TEXT_PLACEMENTS = [
 ART_PLACEMENTS = [
     #('approved_01.png', 0, 1, 45.0, 19, '19px', 'N', True, False),  # 19x19 px icon in col 0
     ('me.png'               , 4, 6,20.0, 228, '57px', 'N', True, False),  # 36x36 px icon in col 1
-    ('hotel_main.png'        ,16, 1, 20.0,397, '69px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
-    ('hotel_sign.png'        ,17, 1, 20.0,397, '69px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
+    ('hotel_main.png'        ,28, 1, 20.0,397, '69px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
+    ('hotel_sign.png'        ,29, 1, 20.0,397, '69px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
     ('Cmp_Logo.png'                 ,17, 1, 20.0, 50, '69px', 'N', True, False),  # 36x36 px icon in col 1
     ('Glucose.png'                  ,17, 1, 75.0, 41, '69px', 'N', True, False),  # 36x36 px icon in col 1
     ('Eclipse_Logo_49.png'          ,17, 1,125.0, 46, '69px', 'N', True, True),  # 36x36 px icon in col 1

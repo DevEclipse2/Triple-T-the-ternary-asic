@@ -112,7 +112,9 @@ module chipset_bridge (
     output reg         s1_clr_rdy,
     input  wire        s1_busy,
     input  wire        s1_ready,
-    input  wire [15:0] s1_rx_data
+    input  wire [15:0] s1_rx_data,
+
+    output reg alt_bank
 );
 
     // 16 x 16-bit Staging Buffer (32 bytes)
@@ -184,14 +186,14 @@ module chipset_bridge (
     reg [47:0] pif_tx_shift;  // Holds 6-byte Pure IF TX payload
 
     //catch bridge opcodes before they hit the brains
-    wire is_bridge_op =
-        (br_cmd == 4'b0000 && (br_p0 == 4'b0100 || br_p0 == 4'b1001 || br_p0 == 4'b1110)) ||
-        (br_cmd == 4'b0001 && (br_p0 == 4'b0100 || br_p0 == 4'b1001 || br_p0 == 4'b1010 ||
-                               br_p0 == 4'b1011 || br_p0 == 4'b1100 || br_p0 == 4'b1101 ||
-                               br_p0 == 4'b1110 || br_p0 == 4'b1111)) ||
-        (br_cmd == 4'b0010 && (br_p0 == 4'b1000 || br_p0 == 4'b1001 || br_p0 == 4'b1010 ||
-                               br_p0 == 4'b1011)) ||
-        (br_cmd == 4'b0111 || br_cmd == 4'b1101 || br_cmd == 4'b1110 || br_cmd == 4'b1111);
+    wire is_bridge_op = !alt_bank && (
+(br_cmd == 4'b0000 && (br_p0 == 4'b0100 || br_p0 == 4'b1001 || br_p0 == 4'b1110 || br_p0 == 4'b1111)) ||
+(br_cmd == 4'b0001 && (br_p0 == 4'b0100 || br_p0 == 4'b1001 || br_p0 == 4'b1010 ||
+                        br_p0 == 4'b1011 || br_p0 == 4'b1100 || br_p0 == 4'b1101 ||
+                        br_p0 == 4'b1110 || br_p0 == 4'b1111)) ||
+(br_cmd == 4'b0010 && (br_p0 == 4'b1000 || br_p0 == 4'b1001 || br_p0 == 4'b1010 ||
+                        br_p0 == 4'b1011)) ||
+(br_cmd == 4'b0111 || br_cmd == 4'b1101 || br_cmd == 4'b1110 || br_cmd == 4'b1111));
 
     // Combinational Sideband Read Address Routing
     always @(*) begin
@@ -441,6 +443,11 @@ module chipset_bridge (
                                     4'b1001: begin wait_sel <= 4'b0110; rx_to_stg <= 1'b0; bstate <= B_WAIT_DEV; end
                                     4'b1110: begin ref_cnt <= 4'd8; bstate <= B_OPI_REFRESH; end
                                     default: bstate <= B_FETCH_WORD;
+                                    4'b1111: begin
+                                        alt_bank <= 1'b1;
+                                        bstate   <= B_FETCH_WORD;
+                                    end
+                                    default: bstate <= B_FETCH_WORD;
                                 endcase
 
                             // === 1-PARAM ===
@@ -607,6 +614,7 @@ module chipset_bridge (
                     B_WAIT_BRAINS: begin
                         if (br_cmd_done) begin
                             br_cmd_valid <= 1'b0;
+                            alt_bank     <= 1'b0;
                             bstate       <= B_FETCH_WORD;
                         end
                     end

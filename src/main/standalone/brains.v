@@ -894,6 +894,7 @@ wire [1:0]  cmp_res = (cmp_a == cmp_b) ? 2'b10 : (cmp_a > cmp_b) ? 2'b01 : 2'b00
                                     end
                                 end
                                 4'b1110: begin
+                                    //compare ops 
                                     tmp_12t_lat   <= shared_rd_12t;
                                     execute_stage <= 2'b01;
                                 end
