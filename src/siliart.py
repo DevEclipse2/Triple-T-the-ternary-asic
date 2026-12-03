@@ -109,6 +109,11 @@ RANDOM_QUOTES = [
     'LEXI',
     'AYDEN',
     'CHARLES',
+    'TOM',
+    'ALEX',
+    'ESHAN',
+    'KRIS',
+    'KLEMENZ',
     'AND ALL MY BROTHERS WHO LEFT, I HOPE YOU LIVE A GOOD LIFE',
     'LIVE,LAUGH,LARP',
     'ILU,THE ONLY THING BETTER THAN ALU. YOU',
@@ -128,6 +133,12 @@ RANDOM_QUOTES = [
     'THERES PLENTY OF FISH IN THE SEA, BUT ONLY ONE WHITE WHALE.',
     'BUNDED BY AD',
     'TSANG TSANG TSANG SAHUR',
+    'BUT NO MATTER HOW MANY CHIPS IN COB, ITLL BE SO BINARY WITHOUT ME',
+    'NOW THIS WAS DONE BY GPT, CAUSE I COULDNT DO IT PROPERLY',
+    'EVEN IF IT SPRINGS CONTROVERSY, ITS SO DAMN STRESSFUL IN IB',
+    'IB 45',
+    'OK COMPUTER...',
+    'JARVIS MAKE ME A TERNARY PROCESSOR',
     'SURE! HERE ARE TEN SILLY QUOTES TO PUT ON A SILICON CHIP, LET ME KNOW IF YOU NEED SOMETHING MORE LIGHTHEARTED, OR PLAYFUL!',
 ]
 # ==============================================================================
@@ -146,8 +157,8 @@ TEXT_PLACEMENTS = [
     (' X '              , 2, 1, 30.0, '36px', 'N'),  # Fine 5.95 um tall micro-label in col 0
     ('SERGEI'           , 2, 1, 20.0, '69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
     ('HI VIVIENNE!'     ,11, 5, 24.0, '19px', 'N'),  # Fine 5.95 um tall micro-label in col 0
-    ('LV...'            , 8, 1, 127.0,'69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
-    ('XOXO'             , 9, 1, 44.0, '69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
+    ('LV'            , 8, 1, 407.0,   '19px', 'N'),  # Fine 5.95 um tall micro-label in col 0
+    ('XOXO'             , 9, 1, 444.0, '69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
     ('WILL YOU BE THE ALICE TO MY JENSEN',6,6, 20.0,'69px', 'W'),  # Fine 5.95 um tall micro-label in col 0
     ('HELLO EVERYBODY MY NAME IS MULTIPLIER',4,6, 300.0,'69px', 'W'),  # Fine 5.95 um tall micro-label in col 0
     ('GOTCHA NOSE!',3,6, 100.0,'69px', 'W'),  # Fine 5.95 um tall micro-label in col 0
@@ -160,7 +171,7 @@ TEXT_PLACEMENTS = [
 # Note: Width in pixels automatically scales to `col_span * preset_cols` (e.g. col_span=3 @ '69px' = 207 px wide!)
 ART_PLACEMENTS = [
     #('approved_01.png', 0, 1, 45.0, 19, '19px', 'N', True, False),  # 19x19 px icon in col 0
-    #('me.png'               , 7, 6,520.0, 228, '57px', 'N', True, False),  # 36x36 px icon in col 1
+    ('me.png'               , 4, 6,20.0, 228, '57px', 'N', True, False),  # 36x36 px icon in col 1
     ('hotel_main.png'        ,16, 1, 20.0,397, '69px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
     ('hotel_sign.png'        ,17, 1, 20.0,397, '69px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
     ('Cmp_Logo.png'                 ,17, 1, 20.0, 50, '69px', 'N', True, False),  # 36x36 px icon in col 1
@@ -178,7 +189,7 @@ ART_PLACEMENTS = [
 ]
 
 # ==============================================================================
-def nnw_keep_probability(col, y, total_cols=36, max_y=1110.0):
+def nnw_keep_probability(col, y, total_cols=36, max_y=730.0):
     """Returns acceptance probability in [0.15, 1.0], tapering down in the North-to-Northwest corner."""
     u = max(0.0, min(1.0, col / max(1, total_cols - 1)))  # 0 = West, 1 = East
     v = max(0.0, min(1.0, y / max_y))                     # 0 = South, 1 = North
@@ -251,7 +262,7 @@ def render_wrapped_west_passage(lines, start_col, ly, size_preset='69px', lines_
     return rects
 
 
-def place_random_quotes(shapes, quotes, total_cols=36, y_min=20.0, y_max=1110.0,
+def place_random_quotes(shapes, quotes, total_cols=36, y_min=20.0, y_max=730.0,
                         wrap_width=40, lines_per_col=1, seed=1958):
     """
     Second-pass unique quote & long-sentence placer:

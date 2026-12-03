@@ -144,8 +144,8 @@
 
 module tt_um_triple_t_devEclipse2 (
     `ifdef USE_POWER_PINS
-    inout VDD_3V3,
-    inout VSS,
+    inout VPWR,
+    inout VGND,
     `endif
 
     input  wire [7:0] ui_in,
