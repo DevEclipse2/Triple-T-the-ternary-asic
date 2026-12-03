@@ -139,6 +139,9 @@ RANDOM_QUOTES = [
     'IB 45',
     'OK COMPUTER...',
     'JARVIS MAKE ME A TERNARY PROCESSOR',
+    'HELLO EVERYBODY MY NAME IS MULTIPLIER',
+    'GOTCHA NOSE!',
+    'WILL YOU BE THE ALICE TO MY JENSEN',
     'SURE! HERE ARE TEN SILLY QUOTES TO PUT ON A SILICON CHIP, LET ME KNOW IF YOU NEED SOMETHING MORE LIGHTHEARTED, OR PLAYFUL!',
 ]
 # ==============================================================================
@@ -157,13 +160,10 @@ TEXT_PLACEMENTS = [
     (' X '              , 2, 1, 30.0, '36px', 'N'),  # Fine 5.95 um tall micro-label in col 0
     ('SERGEI'           , 2, 1, 20.0, '69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
     ('HI VIVIENNE!'     ,11, 5, 24.0, '19px', 'N'),  # Fine 5.95 um tall micro-label in col 0
-    ('LV'            , 8, 1, 407.0,   '19px', 'N'),  # Fine 5.95 um tall micro-label in col 0
+    ('LV'               , 8, 1, 407.0,   '19px', 'N'),  # Fine 5.95 um tall micro-label in col 0
     ('XOXO'             , 9, 1, 444.0, '69px', 'N'),  # Fine 5.95 um tall micro-label in col 0
-    ('WILL YOU BE THE ALICE TO MY JENSEN',6,6, 20.0,'69px', 'W'),  # Fine 5.95 um tall micro-label in col 0
-    ('HELLO EVERYBODY MY NAME IS MULTIPLIER',4,6, 300.0,'69px', 'W'),  # Fine 5.95 um tall micro-label in col 0
-    ('GOTCHA NOSE!',3,6, 100.0,'69px', 'W'),  # Fine 5.95 um tall micro-label in col 0
-    ('     0X'         ,9, 1, 316.0, '69px', 'N'),  # Hidden 4.97 um tall Easter-egg text in col 1
-    ('DEDBEEF'         ,10, 1, 316.0, '69px', 'N'),  # Hidden 4.97 um tall Easter-egg text in col 1
+    ('     0X'          ,9, 1, 316.0, '69px', 'N'),  # Hidden 4.97 um tall Easter-egg text in col 1
+    ('DEDBEEF'          ,10, 1, 316.0, '69px', 'N'),  # Hidden 4.97 um tall Easter-egg text in col 1
 ]
 
 # 2. Image & Diorama Placements (supports '69px', '57px', '36px', '19px' + multi-column span)
