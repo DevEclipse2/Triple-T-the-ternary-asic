@@ -3,40 +3,36 @@ set_input_delay 2.0 -clock clk [get_ports {ui_in* uio_in* ena rst_n}]
 set_output_delay 2.0 -clock clk [all_outputs]
 set_false_path -from [get_ports rst_n]
 
-# 1. All brains flip-flops (matches both u_brains.* and prefix-stripped flattened names)
-set brains_ffs [get_cells -quiet -filter "ref_name =~ *dff*" {
-    *u_brains*
-    *sp0_trib* *sp1_trib* *spf_flag* *spf_trib2*
-    *mac_* *carry_reg* *gp_reg_* *stack_pc*
-    *am_buff_* *alias_* *mask_*
-    *execute_stage* *write_allow* *tmp_12t_lat*
-    *alu_* *tritwise_* *tritshift_* *program_counter* *pc_*
-}]
+# 1. All brains sequential cells (works whether hierarchical or flattened)
+set brains_ffs [get_cells -quiet -hierarchical -filter "is_sequential == true && ( \
+    full_name =~ *u_brains/* || \
+    full_name =~ *sp0_trib* || full_name =~ *sp1_trib* || \
+    full_name =~ *spf_flag* || full_name =~ *spf_trib2* || \
+    full_name =~ *mac_* || full_name =~ *carry_reg* || \
+    full_name =~ *gp_reg_* || full_name =~ *stack_pc* || \
+    full_name =~ *am_buff_* || full_name =~ *alias_* || full_name =~ *mask_* || \
+    full_name =~ *execute_stage* || full_name =~ *write_allow* || \
+    full_name =~ *tmp_12t_lat* || full_name =~ *alu_* || \
+    full_name =~ *tritwise_* || full_name =~ *tritshift_* || \
+    full_name =~ *program_counter* || full_name =~ *pc_* \
+)"]
 
-# 2. Bridge instruction registers that drive brains decode & sideband read muxes
-set bridge_cmd_src [get_cells -quiet -filter "ref_name =~ *dff*" {
-    *br_cmd* *br_p0* *br_p1* *br_p2*
-}]
+# 2. Bridge instruction & valid registers driving brains decode / sideband muxes
+set bridge_cmd_src [get_cells -quiet -hierarchical -filter "is_sequential == true && ( \
+    full_name =~ *br_cmd* || full_name =~ *br_p0* || \
+    full_name =~ *br_p1* || full_name =~ *br_p2* \
+)"]
 
-# 3. core_ce-sampled destination flip-flops in bridge & clock_addr_wall
-set bridge_wall_dst [get_cells -quiet -filter "ref_name =~ *dff*" {
-    *flash_jump_addr*
-    *opi_addr*
-    *psram_base_bin20*
-    *pif_tx_shift*
-    *staging_buf*
-    *gpio_wr_bit*
-    *sb_wr_12t_data*
-    *q0_latch_data*
-    *q1_latch_data*
-    *s1_latch_data*
-    *opi_wdata*
-}]
+# 3. Strictly core_ce-gated destination flip-flops in bridge & clock_addr_wall
+set bridge_wall_dst [get_cells -quiet -hierarchical -filter "is_sequential == true && ( \
+    full_name =~ *flash_jump_addr* || \
+    full_name =~ *psram_base_bin20* || \
+    full_name =~ *gpio_wr_bit* || \
+    full_name =~ *sb_wr_12t_data* \
+)"]
 
-
-set wall_base_src [get_cells -quiet -filter "ref_name =~ *dff*" {*psram_base_bin20*}]
-
-set sys_rst_ff [get_cells -quiet -filter "ref_name =~ *dff*" {*sys_rst_n*}]
+set wall_base_src [get_cells -quiet -hierarchical -filter "is_sequential == true && full_name =~ *psram_base_bin20*"]
+set sys_rst_ff    [get_cells -quiet -hierarchical -filter "is_sequential == true && full_name =~ *sys_rst_n*"]
 
 puts "MCP DEBUG: brains_ffs=[llength $brains_ffs], bridge_cmd_src=[llength $bridge_cmd_src], bridge_wall_dst=[llength $bridge_wall_dst]"
 
@@ -44,23 +40,19 @@ if {[llength $sys_rst_ff] > 0} {
     set_false_path -from $sys_rst_ff
 }
 
-if {[llength $wall_base_src] > 0 && [llength $bridge_wall_dst] > 0} {
-    set_multicycle_path 4 -setup -from $wall_base_src -to $bridge_wall_dst
-    set_multicycle_path 3 -hold  -from $wall_base_src -to $bridge_wall_dst
-}
 # Brains internal 12.5 MHz (4-cycle) paths
 if {[llength $brains_ffs] > 0} {
     set_multicycle_path 4 -setup -from $brains_ffs -to $brains_ffs
     set_multicycle_path 3 -hold  -from $brains_ffs -to $brains_ffs
 }
 
-# Bridge cmd/params -> Brains (held steady across core_ce)
+# Bridge cmd/params/valid -> Brains (held steady across core_ce)
 if {[llength $bridge_cmd_src] > 0 && [llength $brains_ffs] > 0} {
     set_multicycle_path 4 -setup -from $bridge_cmd_src -to $brains_ffs
     set_multicycle_path 3 -hold  -from $bridge_cmd_src -to $brains_ffs
 }
 
-# Brains & Bridge cmd/params -> Bridge/Wall core_ce-sampled endpoints
+# Brains & Bridge cmd/params -> strictly core_ce-gated Bridge/Wall endpoints
 if {[llength $brains_ffs] > 0 && [llength $bridge_wall_dst] > 0} {
     set_multicycle_path 4 -setup -from $brains_ffs -to $bridge_wall_dst
     set_multicycle_path 3 -hold  -from $brains_ffs -to $bridge_wall_dst
@@ -69,4 +61,9 @@ if {[llength $brains_ffs] > 0 && [llength $bridge_wall_dst] > 0} {
 if {[llength $bridge_cmd_src] > 0 && [llength $bridge_wall_dst] > 0} {
     set_multicycle_path 4 -setup -from $bridge_cmd_src -to $bridge_wall_dst
     set_multicycle_path 3 -hold  -from $bridge_cmd_src -to $bridge_wall_dst
+}
+
+if {[llength $wall_base_src] > 0 && [llength $bridge_wall_dst] > 0} {
+    set_multicycle_path 4 -setup -from $wall_base_src -to $bridge_wall_dst
+    set_multicycle_path 3 -hold  -from $wall_base_src -to $bridge_wall_dst
 }

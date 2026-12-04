@@ -75,7 +75,7 @@ module chipset_bridge (
     output reg         opi_req,
     output reg         opi_rw,
     output reg         opi_short_2b,
-    output reg  [23:0] opi_addr,
+    output wire [23:0] opi_addr,
     output reg  [47:0] opi_wdata,
     input  wire [47:0] opi_rdata,
     input  wire        opi_done,
@@ -173,7 +173,8 @@ module chipset_bridge (
         B_OPI_RD_WAIT = 4'd7,
         B_REG_WR2     = 4'd8,
         B_OPI_REFRESH = 4'd9,
-        B_PIF_TX      = 4'd10;
+        B_PIF_TX      = 4'd10,
+        B_STG_BURST   = 4'd11;
 
     reg [3:0]  bstate;
     reg [1:0]  sub_st;        // Byte / handshake sub-state
@@ -184,7 +185,6 @@ module chipset_bridge (
     reg [3:0]  ref_cnt;
     reg [23:0] tmp_24;        // Shared imm accumulator / 2nd reg hold
     reg [2:0]  pif_byte_cnt;  // 0..5 for Pure IF 6-byte TX
-    reg [47:0] pif_tx_shift;  // Holds 6-byte Pure IF TX payload
 
     //catch bridge opcodes before they hit the brains
     wire is_bridge_op = !alt_bank && (
@@ -231,6 +231,10 @@ module chipset_bridge (
         endcase
     end
 
+reg [1:0] stg_burst_cnt;
+
+assign opi_addr = psram_addr_24b;
+
     // Synchronous Reset Main FSM
     always @(posedge clk) begin
         if (!rst_n) begin
@@ -248,7 +252,6 @@ module chipset_bridge (
             ref_cnt          <= 4'd0;
             tmp_24           <= 24'd0;
             pif_byte_cnt     <= 3'd0;
-            pif_tx_shift     <= 48'd0;
             pif_hsk_out      <= 1'b0;
             pif_uio_out      <= 8'd0;
             pif_uio_oe       <= 1'b0;
@@ -259,6 +262,7 @@ module chipset_bridge (
             gpio_pin_idx     <= 4'd0;
             gpio_wr_bit      <= 1'b0;
             latch_psram_base <= 1'b0;
+            stg_burst_cnt    <= 2'b0;
             br_cmd           <= 4'd0;
             br_p0            <= 4'd0;
             br_p1            <= 4'd0;
@@ -280,7 +284,6 @@ module chipset_bridge (
             opi_req          <= 1'b0;
             opi_rw           <= 1'b0;
             opi_short_2b     <= 1'b0;
-            opi_addr         <= 24'd0;
             opi_wdata        <= 48'd0;
             opi_clr_rdy      <= 1'b0;
             q0_latch_en <= 1'b0; q0_latch_data <= 16'd0; q0_latch_nibs <= 3'd4; q0_tx_start <= 1'b0; q0_rx_start <= 1'b0; q0_clr_rdy <= 1'b0;
@@ -414,7 +417,6 @@ module chipset_bridge (
                                 DEV_OSPI: begin
                                     if (sub_st == 2'd0 && !opi_status[0] && core_ce) begin
                                         opi_req <= 1'b1; opi_rw <= 1'b1; opi_short_2b <= 1'b1;
-                                        opi_addr <= psram_addr_24b;
                                         sub_st <= 2'd1;
                                     end else if (sub_st == 2'd1 && opi_done) begin
                                         {br_cmd, br_p0, br_p1, br_p2} <= opi_rdata[15:0];
@@ -423,7 +425,11 @@ module chipset_bridge (
                                     end
                                 end
 
-                                default: intake_src <= DEV_FLASH;
+                                default: begin
+                                    intake_src     <= DEV_FLASH;
+                                    stg_lo_pending <= 1'b0;
+                                    sub_st         <= 2'd0;
+                                end
                             endcase
                         end
                     end
@@ -433,8 +439,10 @@ module chipset_bridge (
                     // ---------------------------------------------------------
                     B_DECODE: begin
                         if (!is_bridge_op) begin
-                            br_cmd_valid <= 1'b1;
-                            bstate       <= B_WAIT_BRAINS;
+                            if (core_ce) begin
+                                br_cmd_valid <= 1'b1;
+                                bstate       <= B_WAIT_BRAINS;
+                            end
                         end else begin
                             // === 0-PARAM ===
                             if (br_cmd == 4'b0000) begin
@@ -530,7 +538,6 @@ module chipset_bridge (
                                         opi_req      <= 1'b1;
                                         opi_rw       <= br_p1[0];
                                         opi_short_2b <= 1'b0;
-                                        opi_addr     <= psram_addr_24b;
                                         opi_wdata    <= {staging_buf[br_p2], staging_buf[br_p2 + 4'd1], staging_buf[br_p2 + 4'd2]};
                                         opi_rd_to_reg <= 1'b0;
                                         bstate       <= br_p1[0] ? B_OPI_RD_WAIT : B_FETCH_WORD;
@@ -588,7 +595,6 @@ module chipset_bridge (
                                         opi_req       <= 1'b1;
                                         opi_rw        <= br_p0[0];
                                         opi_short_2b  <= 1'b0;
-                                        opi_addr      <= psram_addr_24b;
                                         // Pack {a2,a1}, {a0,b0}, {b2,b1}; reg 15 writes canonical zero
                                         opi_wdata     <= {
                                             (br_p1 == 4'd15) ? 16'hAAAA : sb_rd_12t_data_a[23:8],
@@ -601,15 +607,14 @@ module chipset_bridge (
                                     end
                                     4'b1111: if (core_ce) begin // Reg[p1], Reg[p2] -> Staging OR Pure IF 6B TX
                                         if (pure_if_mode) begin
-                                            pif_tx_shift <= {sb_rd_12t_data_a, sb_rd_12t_data_b};
                                             pif_byte_cnt <= 3'd0;
                                             sub_st       <= 2'd0;
                                             bstate       <= B_PIF_TX;
                                         end else begin
-                                            staging_buf[br_p0]        <= sb_rd_12t_data_a[23:8];
-                                            staging_buf[br_p0 + 4'd1] <= {sb_rd_12t_data_a[7:0], sb_rd_12t_data_b[7:0]};
-                                            staging_buf[br_p0 + 4'd2] <= sb_rd_12t_data_b[23:8];
-                                            bstate                    <= B_FETCH_WORD;
+                                            staging_buf[br_p0] <= sb_rd_12t_data_a[23:8];
+                                            stg_burst_cnt      <= 2'd1;
+                                            bstate             <= B_STG_BURST;
+                                            rx_to_stg          <= 1'b0;
                                         end
                                     end
                                     default: bstate <= B_FETCH_WORD;
@@ -744,11 +749,11 @@ module chipset_bridge (
                     // ---------------------------------------------------------
                     B_OPI_RD_WAIT: begin
                         if (opi_done) begin
-                            if (!opi_rd_to_reg) begin
-                                staging_buf[br_p2]        <= opi_rdata[47:32];
-                                staging_buf[br_p2 + 4'd1] <= opi_rdata[31:16];
-                                staging_buf[br_p2 + 4'd2] <= opi_rdata[15:0];
-                                bstate                    <= B_FETCH_WORD;
+                           if (!opi_rd_to_reg) begin
+                                rx_to_stg          <= 1'b1;
+                                staging_buf[br_p2] <= opi_rdata[47:32];
+                                stg_burst_cnt      <= 2'd1;
+                                bstate             <= B_STG_BURST;
                             end else begin
                                 tmp_24 <= {opi_rdata[15:0], opi_rdata[23:16]}; // Reg B = {b2, b1, b0}
                                 if (br_p1 != 4'd15) begin
@@ -784,14 +789,20 @@ module chipset_bridge (
                     B_PIF_TX: begin
                         case (sub_st)
                             2'd0: if (!host_hsk_sync) begin // Wait for host bus turnaround
-                                pif_uio_oe  <= 1'b1;
-                                pif_uio_out <= pif_tx_shift[47:40];
+                                pif_uio_oe <= 1'b1;
+                                case (pif_byte_cnt)
+                                    3'd0: pif_uio_out <= sb_rd_12t_data_a[23:16];
+                                    3'd1: pif_uio_out <= sb_rd_12t_data_a[15:8];
+                                    3'd2: pif_uio_out <= sb_rd_12t_data_a[7:0];
+                                    3'd3: pif_uio_out <= sb_rd_12t_data_b[23:16];
+                                    3'd4: pif_uio_out <= sb_rd_12t_data_b[15:8];
+                                    default: pif_uio_out <= sb_rd_12t_data_b[7:0];
+                                endcase
                                 pif_hsk_out <= 1'b1;
                                 sub_st      <= 2'd1;
                             end
                             2'd1: if (host_hsk_sync) begin
-                                pif_hsk_out  <= 1'b0;
-                                pif_tx_shift <= {pif_tx_shift[39:0], 8'd0};
+                                pif_hsk_out <= 1'b0;
                                 if (pif_byte_cnt == 3'd5) begin
                                     pif_uio_oe <= 1'b0; // Tristate before host sees hsk=0
                                     sub_st     <= 2'd2;
@@ -808,7 +819,31 @@ module chipset_bridge (
                         endcase
                     end
 
+                    B_STG_BURST: begin
+                        if (rx_to_stg) begin
+                            if (stg_burst_cnt == 2'd1) begin
+                                staging_buf[br_p2 + 4'd1] <= opi_rdata[31:16];
+                                stg_burst_cnt             <= 2'd2;
+                            end else begin
+                                staging_buf[br_p2 + 4'd2] <= opi_rdata[15:0];
+                                rx_to_stg                 <= 1'b0;
+                                stg_burst_cnt             <= 2'd0;
+                                bstate                    <= B_FETCH_WORD;
+                            end
+                        end else begin
+                            if (stg_burst_cnt == 2'd1) begin
+                                staging_buf[br_p0 + 4'd1] <= {sb_rd_12t_data_a[7:0], sb_rd_12t_data_b[7:0]};
+                                stg_burst_cnt             <= 2'd2;
+                            end else begin
+                                staging_buf[br_p0 + 4'd2] <= sb_rd_12t_data_b[23:8];
+                                stg_burst_cnt             <= 2'd0;
+                                bstate                    <= B_FETCH_WORD;
+                            end
+                        end
+                    end
                     default: bstate <= B_WAIT_BOOT;
+
+                    
                 endcase
             end
         end
