@@ -132,6 +132,7 @@ module chipset_bridge (
     reg [2:0] saved_intake_src;
     reg [3:0] stg_idx;
     reg       stg_lo_pending; // 1 = second 0-param op packed in lower byte of staging_buf
+    //
 
     // Sticky OSPI ready flag
     reg opi_rdy_sticky;
@@ -346,15 +347,24 @@ module chipset_bridge (
                                     if (stg_lo_pending) begin
                                         stg_lo_pending <= 1'b0;
                                         stg_idx        <= stg_idx + 4'd1;
-                                        if (staging_buf[stg_idx][7:0] != 8'h00) begin
-                                            {br_cmd, br_p0} <= staging_buf[stg_idx][7:0];
-                                            {br_p1, br_p2}  <= 8'h00;
-                                            bstate          <= B_DECODE;
+                                        if (staging_buf[stg_idx][7:4] == 4'b0000) begin
+                                            // 0-param op in low byte: cmd = 0000, p0 = nibble D (8'h00 -> 0000:0000 no-op)
+                                            br_cmd <= 4'b0000;
+                                            br_p0  <= staging_buf[stg_idx][3:0];
+                                            br_p1  <= 4'd0;
+                                            br_p2  <= 4'd0;
+                                        end else begin
+                                            // 1-param op in low byte: cmd = 0001, p0 = nibble C, p1 = nibble D
+                                            br_cmd <= 4'b0001;
+                                            br_p0  <= staging_buf[stg_idx][7:4];
+                                            br_p1  <= staging_buf[stg_idx][3:0];
+                                            br_p2  <= 4'd0;
                                         end
+                                        bstate <= B_DECODE;
                                     end else begin
                                         {br_cmd, br_p0, br_p1, br_p2} <= staging_buf[stg_idx];
                                         if (staging_buf[stg_idx][15:12] == 4'b0000) begin
-                                            stg_lo_pending <= 1'b1; // 2x 0-param packed entry
+                                            stg_lo_pending <= 1'b1; // High byte is 0-param; decode low byte next
                                         end else begin
                                             stg_idx <= stg_idx + 4'd1;
                                         end

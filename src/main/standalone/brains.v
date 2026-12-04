@@ -1088,82 +1088,6 @@ wire [1:0]  cmp_res = (cmp_a == cmp_b) ? 2'b10 : (cmp_a > cmp_b) ? 2'b01 : 2'b00
                                         alias_active_1t <= 1'b1;
                                         write_any_reg_1t(1'b0, 1'b1, param_1[3:1], shared_rd_1t_b);
                                     end
-                                    4'b1000: begin
-                                        // alignment of mantissa and write out the result
-                                        //make sure to use the proper address
-                                        
-                                            //so we go from lsb to msb and find the first one that isn't 0
-                                            //first using our handy graph we assign the mappings
-                                            //absolutely diabolical setup here
-                                            //we use MASK and data
-                                            //mask, wen,
-                                            //mask is used here for the general mapping
-                                            //combinational readouts first
-                                            //if any trit less than 5 is not 0
-                                        if(mode_switch)begin
-                                            am_buff_4t[7:6] = 2'b00;
-                                            if(!tmp_12t_lat[1] | !tmp_12t_lat[3] | !tmp_12t_lat[5] | !tmp_12t_lat[7] | !tmp_12t_lat[9]) begin
-                                                am_buff_4t[5:4] = 2'b10;
-                                                //trit2 is now 0
-                                                //if any trit 0 or trit 1 is not 0
-                                                if(!tmp_12t_lat[1] | !tmp_12t_lat[3]) begin
-                                                    am_buff_4t[3:2] = 2'b10;
-                                                    //trit 1 is now 0
-                                                    if(!tmp_12t_lat[1])begin
-                                                        am_buff_4t[1:0] = 2'b10;
-                                                    end
-                                                    else begin
-                                                        am_buff_4t[1:0] = 2'b01;
-                                                    end
-                                                end
-                                                else begin
-                                                    am_buff_4t[3:2] = 2'b11;
-                                                    //3 possible outcomes
-                                                    if(!tmp_12t_lat[5])begin
-                                                        am_buff_4t[1:0] = 2'b00;
-                                                    end
-                                                    else if (!tmp_12t_lat[7])begin
-                                                        am_buff_4t[1:0] = 2'b10;
-                                                    end
-                                                    else begin
-                                                        am_buff_4t[1:0] = 2'b01;
-                                                    end
-                                                end
-                                            end else begin
-
-                                                am_buff_4t[5:4] = 2'b01;
-                                                //else trit 2 is now +1 
-                                                if(!tmp_12t_lat[11] | !tmp_12t_lat[13] | !tmp_12t_lat[15]) begin
-                                                    am_buff_4t[3:2] = 2'b00;
-                                                    if(!tmp_12t_lat[11])begin
-                                                        am_buff_4t[1:0] = 2'b00;
-                                                    end
-                                                    else if (!tmp_12t_lat[13])begin
-                                                        am_buff_4t[1:0] = 2'b10;
-                                                    end
-                                                    else begin
-                                                        am_buff_4t[1:0] = 2'b01;
-                                                    end
-                                                end else if (!tmp_12t_lat[17] | !tmp_12t_lat[19] | !tmp_12t_lat[21])begin
-                                                    am_buff_4t[3:2] = 2'b10;
-
-                                                    if(!tmp_12t_lat[17])begin
-                                                        am_buff_4t[1:0] = 2'b00;
-                                                    end
-                                                    else if (!tmp_12t_lat[19])begin
-                                                        am_buff_4t[1:0] = 2'b10;
-                                                    end
-                                                    else begin
-                                                        am_buff_4t[1:0] = 2'b01;
-                                                    end
-                                                end else begin
-                                                    am_buff_4t[3:0] = 4'b0100; //just one combination
-                                                end
-                                            end
-                                            //2nd param store addr
-                                            write_any_reg_4t(1'b1,1'b1,param_2[3:1],8'b01010101);
-                                        end
-                                    end
                                     4'b1110: begin
                                         //unleash the compare op
                                         write_any_reg_1t (1'b0, 1'b1, 3'b000, cmp_res);
@@ -1194,6 +1118,84 @@ wire [1:0]  cmp_res = (cmp_a == cmp_b) ? 2'b10 : (cmp_a > cmp_b) ? 2'b01 : 2'b00
                             end
                             execute_stage <= 2'b00;
                             cmd_done      <= 1'b1;
+                            //shuffled this into a 3 clocker
+                            if(param_0 == 4'b1000) begin
+                                // alignment of mantissa and write out the result
+                                //make sure to use the proper address
+                                //so we go from lsb to msb and find the first one that isn't 0
+                                //first using our handy graph we assign the mappings
+                                //absolutely diabolical setup here
+                                //we use MASK and data
+                                //mask, wen,
+                                //mask is used here for the general mapping
+                                //combinational readouts first
+                                //if any trit less than 5 is not 0
+                                if(mode_switch)begin
+                                    //using non blockings now
+                                    am_buff_4t[7:6] <= 2'b00;
+                                    if(!tmp_12t_lat[1] | !tmp_12t_lat[3] | !tmp_12t_lat[5] | !tmp_12t_lat[7] | !tmp_12t_lat[9]) begin
+                                        am_buff_4t[5:4] = 2'b10;
+                                        //trit2 is now 0
+                                        //if any trit 0 or trit 1 is not 0
+                                        if(!tmp_12t_lat[1] | !tmp_12t_lat[3]) begin
+                                            am_buff_4t[3:2] <= 2'b10;
+                                            //trit 1 is now 0
+                                            if(!tmp_12t_lat[1])begin
+                                                am_buff_4t[1:0] <= 2'b10;
+                                            end
+                                            else begin
+                                                am_buff_4t[1:0] <= 2'b01;
+                                            end
+                                        end
+                                        else begin
+                                            am_buff_4t[3:2] <= 2'b11;
+                                            //3 possible outcomes
+                                            if(!tmp_12t_lat[5])begin
+                                                am_buff_4t[1:0] <= 2'b00;
+                                            end
+                                            else if (!tmp_12t_lat[7])begin
+                                                am_buff_4t[1:0] <= 2'b10;
+                                            end
+                                            else begin
+                                                am_buff_4t[1:0] <= 2'b01;
+                                            end
+                                        end
+                                    end else begin
+
+                                        am_buff_4t[5:4] <= 2'b01;
+                                        //else trit 2 is now +1 
+                                        if(!tmp_12t_lat[11] | !tmp_12t_lat[13] | !tmp_12t_lat[15]) begin
+                                            am_buff_4t[3:2] <= 2'b00;
+                                            if(!tmp_12t_lat[11])begin
+                                                am_buff_4t[1:0] <= 2'b00;
+                                            end
+                                            else if (!tmp_12t_lat[13])begin
+                                                am_buff_4t[1:0] <= 2'b10;
+                                            end
+                                            else begin
+                                                am_buff_4t[1:0] <= 2'b01;
+                                            end
+                                        end else if (!tmp_12t_lat[17] | !tmp_12t_lat[19] | !tmp_12t_lat[21])begin
+                                            am_buff_4t[3:2] <= 2'b10;
+
+                                            if(!tmp_12t_lat[17])begin
+                                                am_buff_4t[1:0] <= 2'b00;
+                                            end
+                                            else if (!tmp_12t_lat[19])begin
+                                                am_buff_4t[1:0] <= 2'b10;
+                                            end
+                                            else begin
+                                                am_buff_4t[1:0] <= 2'b01;
+                                            end
+                                        end else begin
+                                            am_buff_4t[3:0] <= 4'b0100; //just one combination
+                                        end
+                                    end
+                                    //2nd param store addr
+                                end
+                                execute_stage <= 2'b10;
+                                cmd_done      <= 1'b0;
+                            end
 
                         // 4t Imm Load (1011) & Slice Transfer (1100)
                         end else if(cmd == 4'b0111)begin
@@ -1254,6 +1256,10 @@ wire [1:0]  cmp_res = (cmp_a == cmp_b) ? 2'b10 : (cmp_a > cmp_b) ? 2'b01 : 2'b00
                             end
                         end else if (write_allow) begin
                             case (cmd)
+                                4'b0010: begin
+                                    //the last phase of align, the writing to register with mask
+                                    if(param_0 == 4'b1000) write_any_reg_4t(1'b1,1'b1,param_2[3:1],8'b01010101);
+                                end
                                 4'b0011: begin // Add / Sub
                                     carry_reg <= alu_res_1t_lat;
                                     write_any_reg_4t(param_2[0], 1'b1, param_2[3:1],
