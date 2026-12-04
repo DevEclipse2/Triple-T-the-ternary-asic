@@ -17,6 +17,7 @@ set brains_ffs [get_cells -quiet -hierarchical -filter "ref_name =~ *dff* && ( \
     full_name =~ *program_counter* || full_name =~ *pc_* \
 )"]
 
+
 # 2. Bridge instruction & valid registers driving brains decode / sideband muxes
 set bridge_cmd_src [get_cells -quiet -hierarchical -filter "ref_name =~ *dff* && ( \
     full_name =~ *br_cmd* || full_name =~ *br_p0* || \
@@ -66,4 +67,15 @@ if {[llength $bridge_cmd_src] > 0 && [llength $bridge_wall_dst] > 0} {
 if {[llength $wall_base_src] > 0 && [llength $bridge_wall_dst] > 0} {
     set_multicycle_path 4 -setup -from $wall_base_src -to $bridge_wall_dst
     set_multicycle_path 3 -hold  -from $wall_base_src -to $bridge_wall_dst
+}
+
+# All sequential startpoints -> core_ce-gated flash_jump_addr (80 ns window)
+set flash_jump_dst [get_cells -quiet -hierarchical -filter "ref_name =~ *dff* && full_name =~ *flash_jump_addr*"]
+set all_ffs        [get_cells -quiet -hierarchical -filter "ref_name =~ *dff*"]
+
+puts "MCP DEBUG: brains_ffs=[llength $brains_ffs], bridge_cmd_src=[llength $bridge_cmd_src], bridge_wall_dst=[llength $bridge_wall_dst], flash_jump_dst=[llength $flash_jump_dst]"
+
+if {[llength $all_ffs] > 0 && [llength $flash_jump_dst] > 0} {
+    set_multicycle_path 4 -setup -from $all_ffs -to $flash_jump_dst
+    set_multicycle_path 3 -hold  -from $all_ffs -to $flash_jump_dst
 }
