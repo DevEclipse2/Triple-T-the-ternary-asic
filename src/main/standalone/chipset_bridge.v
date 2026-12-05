@@ -486,7 +486,7 @@ assign opi_addr = psram_addr_24b;
                                             default: begin wait_sel <= br_p1; rx_to_stg <= 1'b0; bstate <= B_WAIT_DEV; end
                                         endcase
                                     end
-                                    4'b1100: begin // Latch 12t reg[p1] as PSRAM base (on core_ce)
+                                    4'b1100: if (core_ce) begin // Latch 12t reg[p1] as PSRAM base (on core_ce)
                                         latch_psram_base <= 1'b1;
                                         bstate           <= B_WAIT_CE;
                                     end

@@ -73,9 +73,9 @@ if {[llength $wall_base_src] > 0 && [llength $bridge_wall_dst] > 0} {
 set flash_jump_dst [get_cells -quiet -hierarchical -filter "ref_name =~ *dff* && full_name =~ *flash_jump_addr*"]
 set all_ffs        [get_cells -quiet -hierarchical -filter "ref_name =~ *dff*"]
 
-puts "MCP DEBUG: brains_ffs=[llength $brains_ffs], bridge_cmd_src=[llength $bridge_cmd_src], bridge_wall_dst=[llength $bridge_wall_dst], flash_jump_dst=[llength $flash_jump_dst]"
+puts "MCP DEBUG: brains_ffs=[llength $brains_ffs], bridge_cmd_src=[llength $bridge_cmd_src], bridge_wall_dst=[llength $bridge_wall_dst], all_ffs=[llength $all_ffs]"
 
-if {[llength $all_ffs] > 0 && [llength $flash_jump_dst] > 0} {
-    set_multicycle_path 4 -setup -from $all_ffs -to $flash_jump_dst
-    set_multicycle_path 3 -hold  -from $all_ffs -to $flash_jump_dst
+if {[llength $all_ffs] > 0 && [llength $bridge_wall_dst] > 0} {
+    set_multicycle_path 4 -setup -from $all_ffs -to $bridge_wall_dst
+    set_multicycle_path 3 -hold  -from $all_ffs -to $bridge_wall_dst
 }
