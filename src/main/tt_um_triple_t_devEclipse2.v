@@ -168,7 +168,7 @@ module tt_um_triple_t_devEclipse2 (
     wire [19:0] bin_addr_20b;
     wire [23:0] psram_addr_24b, flash_addr_24b;
 
-    wire [23:0] sb_rd_12t_data_a, sb_rd_12t_data_b;
+    wire [23:0] sb_rd_12t_data_a;
     wire [7:0]  sb_rd_4t_data;
 
     wire core_ce_brain;
@@ -325,8 +325,8 @@ module tt_um_triple_t_devEclipse2 (
     
     //north bridge and buffer
     wire [3:0]  br_cmd, br_p0, br_p1, br_p2;
-    wire        br_cmd_valid, br_cmd_ready, br_cmd_done;
-    wire [3:0]  sb_rd_12t_addr_a, sb_rd_12t_addr_b;
+    wire        br_cmd_valid, br_cmd_done;
+    wire [3:0]  sb_rd_12t_addr_a;
     wire [2:0]  sb_rd_4t_addr, sb_rd_1t_addr;
     wire        sb_rd_4t_use_mask, sb_rd_1t_use_mask;
     wire [1:0]  sb_rd_1t_data;
@@ -335,6 +335,7 @@ module tt_um_triple_t_devEclipse2 (
     wire [23:0] sb_wr_12t_data;
     wire [2:0]  sb_wr_1t_addr;
     wire [1:0]  sb_wr_1t_data;
+    wire cmd_bank;
 
     chipset_bridge u_bridge (
         .clk               (clk),
@@ -366,9 +367,7 @@ module tt_um_triple_t_devEclipse2 (
         .br_cmd_valid      (br_cmd_valid),
         .br_cmd_done       (br_cmd_done),
         .sb_rd_12t_addr_a  (sb_rd_12t_addr_a),
-        .sb_rd_12t_addr_b  (sb_rd_12t_addr_b),
         .sb_rd_12t_data_a  (sb_rd_12t_data_a),
-        .sb_rd_12t_data_b  (sb_rd_12t_data_b),
         .sb_rd_4t_addr     (sb_rd_4t_addr),
         .sb_rd_4t_use_mask (sb_rd_4t_use_mask),
         .sb_rd_4t_data     (sb_rd_4t_data),
@@ -412,7 +411,6 @@ module tt_um_triple_t_devEclipse2 (
         .alt_bank(cmd_bank)
     );
 
-    wire cmd_bank;
     //rejoyce it passed
     //brainssss....
     wire [2:0]  alu_command, tritwise_command, tritshift_tritwise_command;
@@ -420,9 +418,12 @@ module tt_um_triple_t_devEclipse2 (
     wire [1:0]  alu_t1_a, alu_t1_b, alu_t1_o;
     wire [15:0] alu_multiply_o;
 
-    //arts and crafts
-    (* keep *)
-    silicon_art_macro_m4 u_silicon_art ();
+
+
+    //temp disabled 4 now
+    // //arts and crafts
+    // (* keep *)
+    // silicon_art_macro_m4 u_silicon_art ();
 
     brains u_brains (
         .mode_switch                (cmd_bank),
@@ -436,9 +437,7 @@ module tt_um_triple_t_devEclipse2 (
         .cmd_valid                  (br_cmd_valid),
         .cmd_done                   (br_cmd_done),
         .sb_rd_12t_addr_a           (sb_rd_12t_addr_a),
-        .sb_rd_12t_addr_b           (sb_rd_12t_addr_b),
         .sb_rd_12t_data_a           (sb_rd_12t_data_a),
-        .sb_rd_12t_data_b           (sb_rd_12t_data_b),
         .sb_rd_4t_addr              (sb_rd_4t_addr),
         .sb_rd_4t_use_mask          (sb_rd_4t_use_mask),
         .sb_rd_4t_data              (sb_rd_4t_data),

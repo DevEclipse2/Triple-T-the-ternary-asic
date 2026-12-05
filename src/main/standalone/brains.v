@@ -11,9 +11,7 @@ module brains(
 
     //sideband read writes
     input  wire [3:0]  sb_rd_12t_addr_a,
-    input  wire [3:0]  sb_rd_12t_addr_b,
     output wire [23:0] sb_rd_12t_data_a,
-    output wire [23:0] sb_rd_12t_data_b,
     input  wire [2:0]  sb_rd_4t_addr,
     input  wire        sb_rd_4t_use_mask,
     output wire [7:0]  sb_rd_4t_data,
@@ -103,24 +101,18 @@ module brains(
     reg [23:0] am_buff_12t;
     reg [7:0]  am_buff_4t;
     reg [1:0]  am_buff_1t;
-    reg [3:0]  alias_addr_12t;   // 4'd15 = inactive (buffer acts as mask)
-    reg [2:0]  alias_addr_4t;
-    reg [2:0]  alias_addr_1t;
-    reg        alias_active_4t;
-    reg        alias_active_1t;
     reg        mask_12t_singleuse;
     reg        mask_4t_singleuse;
     reg        mask_1t_singleuse;
 
-    // -------------------------------------------------------------------------
-    // Execution State & Latched Instruction
-    // -------------------------------------------------------------------------
+    wire brains_busy = cmd_valid || (execute_stage != 2'b00);
+    wire [3:0] mux_rd_12t_addr  = brains_busy ? rd_addr_12t  : sb_rd_12t_addr_a;
+    wire [2:0] mux_rd_4t_a_addr = brains_busy ? rd_addr_4t_a : sb_rd_4t_addr;
+    wire [2:0] mux_rd_1t_a_addr = brains_busy ? rd_addr_1t_a : sb_rd_1t_addr;
     reg [1:0]  execute_stage;
     reg        write_allow;
     reg [23:0] tmp_12t_lat;
-    reg [7:0]  alu_res_4t_lat;
-    reg [1:0]  alu_res_1t_lat;
-    reg        do_housekeeping;
+    // reg [1:0]  alu_res_1t_lat;
 
     // -------------------------------------------------------------------------
     // Masking & Register Read Functions
@@ -162,8 +154,6 @@ module brains(
 
     function [23:0] read_any_reg_12t;
         input [3:0]  addr;
-        input [3:0]  al_addr;
-        input [23:0] al_buff;
         input [7:0]  sp0_t0, sp0_t1, sp0_t2;
         input [7:0]  sp1_t0, sp1_t1, sp1_t2;
         input [7:0]  spf_t0, spf_t1, spf_t2;
@@ -174,8 +164,6 @@ module brains(
         begin
             if (addr == 4'd15) begin
                 read_any_reg_12t = 24'hAAAAAA;
-            end else if (al_addr == addr) begin
-                read_any_reg_12t = al_buff;
             end else begin
                 case (addr)
                     4'd0:    read_any_reg_12t = stack_pc;
@@ -201,51 +189,37 @@ module brains(
 
     function [7:0] read_any_reg_4t;
         input [2:0] addr_4t;
-        input       al_act;
-        input [2:0] al_addr;
-        input [7:0] al_buff;
         input [7:0] sp0_t0, sp0_t1, sp0_t2;
         input [7:0] sp1_t0, sp1_t1, sp1_t2;
         input [7:0] spf_t0, spf_t1;
         begin
-            if (al_act && (al_addr == addr_4t)) begin
-                read_any_reg_4t = al_buff;
-            end else begin
-                case (addr_4t)
-                    3'd0: read_any_reg_4t = sp0_t0;
-                    3'd1: read_any_reg_4t = sp0_t1;
-                    3'd2: read_any_reg_4t = sp0_t2;
-                    3'd3: read_any_reg_4t = sp1_t0;
-                    3'd4: read_any_reg_4t = sp1_t1;
-                    3'd5: read_any_reg_4t = sp1_t2;
-                    3'd6: read_any_reg_4t = spf_t0;
-                    3'd7: read_any_reg_4t = spf_t1;
-                endcase
-            end
+            case (addr_4t)
+                3'd0: read_any_reg_4t = sp0_t0;
+                3'd1: read_any_reg_4t = sp0_t1;
+                3'd2: read_any_reg_4t = sp0_t2;
+                3'd3: read_any_reg_4t = sp1_t0;
+                3'd4: read_any_reg_4t = sp1_t1;
+                3'd5: read_any_reg_4t = sp1_t2;
+                3'd6: read_any_reg_4t = spf_t0;
+                3'd7: read_any_reg_4t = spf_t1;
+            endcase
         end
     endfunction
 
     function [1:0] read_any_reg_1t;
         input [2:0] addr_1t;
-        input       al_act;
-        input [2:0] al_addr;
-        input [1:0] al_buff;
         input [1:0] f0, f1, f2, f3, f4, f5, f6, f7;
         begin
-            if (al_act && (al_addr == addr_1t)) begin
-                read_any_reg_1t = al_buff;
-            end else begin
-                case (addr_1t)
-                    3'd0: read_any_reg_1t = f0;
-                    3'd1: read_any_reg_1t = f1;
-                    3'd2: read_any_reg_1t = f2;
-                    3'd3: read_any_reg_1t = f3;
-                    3'd4: read_any_reg_1t = f4;
-                    3'd5: read_any_reg_1t = f5;
-                    3'd6: read_any_reg_1t = f6;
-                    3'd7: read_any_reg_1t = f7;
-                endcase
-            end
+            case (addr_1t)
+                3'd0: read_any_reg_1t = f0;
+                3'd1: read_any_reg_1t = f1;
+                3'd2: read_any_reg_1t = f2;
+                3'd3: read_any_reg_1t = f3;
+                3'd4: read_any_reg_1t = f4;
+                3'd5: read_any_reg_1t = f5;
+                3'd6: read_any_reg_1t = f6;
+                3'd7: read_any_reg_1t = f7;
+            endcase
         end
     endfunction
 
@@ -316,7 +290,7 @@ module brains(
     end
 
     wire [23:0] shared_rd_12t = read_any_reg_12t(
-        rd_addr_12t, alias_addr_12t, am_buff_12t,
+        mux_rd_12t_addr,
         sp0_trib0, sp0_trib1, sp0_trib2, sp1_trib0, sp1_trib1, sp1_trib2,
         spf_trib0, spf_trib1, spf_trib2, mac_a, mac_b, mac_d,
         pc_r_data,stack_pc,
@@ -326,137 +300,43 @@ module brains(
     );
 
     wire [7:0] shared_rd_4t_a = read_any_reg_4t(
-        rd_addr_4t_a, alias_active_4t, alias_addr_4t, am_buff_4t,
+        mux_rd_4t_a_addr,
         sp0_trib0, sp0_trib1, sp0_trib2, sp1_trib0, sp1_trib1, sp1_trib2,
         spf_trib0, spf_trib1
     );
 
     wire [7:0] shared_rd_4t_b = read_any_reg_4t(
-        rd_addr_4t_b, alias_active_4t, alias_addr_4t, am_buff_4t,
+        rd_addr_4t_b,
         sp0_trib0, sp0_trib1, sp0_trib2, sp1_trib0, sp1_trib1, sp1_trib2,
         spf_trib0, spf_trib1
     );
 
     wire [7:0] shared_rd_4t_c = read_any_reg_4t(
-        rd_addr_4t_c, alias_active_4t, alias_addr_4t, am_buff_4t,
+        rd_addr_4t_c,
         sp0_trib0, sp0_trib1, sp0_trib2, sp1_trib0, sp1_trib1, sp1_trib2,
         spf_trib0, spf_trib1
     );
 
     wire [1:0] shared_rd_1t_a = read_any_reg_1t(
-        rd_addr_1t_a, alias_active_1t, alias_addr_1t, am_buff_1t,
+        mux_rd_1t_a_addr,
         spf_flag0, spf_flag1, spf_flag2, spf_flag3,
         spf_flag4, spf_flag5, spf_flag6, spf_flag7
     );
 
     wire [1:0] shared_rd_1t_b = read_any_reg_1t(
-        rd_addr_1t_b, alias_active_1t, alias_addr_1t, am_buff_1t,
+        rd_addr_1t_b,
         spf_flag0, spf_flag1, spf_flag2, spf_flag3,
         spf_flag4, spf_flag5, spf_flag6, spf_flag7
     );
 
+    wire [7:0] masked_rd_4t_a = apply_mask_4t(shared_rd_4t_a, am_buff_4t);
+    wire [1:0] masked_rd_1t_a = apply_mask_1t(shared_rd_1t_a, am_buff_1t);
+    assign sb_rd_4t_data = sb_rd_4t_use_mask ? masked_rd_4t_a : shared_rd_4t_a;
+    assign sb_rd_1t_data = sb_rd_1t_use_mask ? masked_rd_1t_a : shared_rd_1t_a;
 
-    assign sb_rd_12t_data_a = read_any_reg_12t(
-        sb_rd_12t_addr_a,alias_addr_12t, am_buff_12t,
-        sp0_trib0, sp0_trib1, sp0_trib2, sp1_trib0, sp1_trib1, sp1_trib2,
-        spf_trib0, spf_trib1, spf_trib2, mac_a, mac_b, mac_d, pc_r_data, stack_pc,
-        gp_reg_6, gp_reg_7, gp_reg_8, gp_reg_9, gp_reg_10, gp_reg_11, gp_reg_12, gp_reg_13, gp_reg_14
-    );
-
-    assign sb_rd_12t_data_b = read_any_reg_12t(
-        sb_rd_12t_addr_b, alias_addr_12t, am_buff_12t, 
-        sp0_trib0, sp0_trib1, sp0_trib2, sp1_trib0, sp1_trib1, sp1_trib2,
-        spf_trib0, spf_trib1, spf_trib2, mac_a, mac_b, mac_d, pc_r_data,stack_pc,
-        gp_reg_6, gp_reg_7, gp_reg_8, gp_reg_9, gp_reg_10, gp_reg_11, gp_reg_12, gp_reg_13, gp_reg_14
-    );
-
-    wire [7:0] sb_4t_raw = read_any_reg_4t(
-        sb_rd_4t_addr, alias_active_4t, alias_addr_4t, am_buff_4t,
-        sp0_trib0, sp0_trib1, sp0_trib2, sp1_trib0, sp1_trib1, sp1_trib2, spf_trib0, spf_trib1
-    );
-    assign sb_rd_4t_data = (sb_rd_4t_use_mask && !alias_active_4t) ? apply_mask_4t(sb_4t_raw, am_buff_4t) : sb_4t_raw;
-
-    wire [1:0] sb_1t_raw = read_any_reg_1t(
-        sb_rd_1t_addr, alias_active_1t, alias_addr_1t, am_buff_1t,
-        spf_flag0, spf_flag1, spf_flag2, spf_flag3, spf_flag4, spf_flag5, spf_flag6, spf_flag7
-    );
-    assign sb_rd_1t_data = (sb_rd_1t_use_mask && !alias_active_1t) ? apply_mask_1t(sb_1t_raw, am_buff_1t) : sb_1t_raw;
-
-    // -------------------------------------------------------------------------
-    // Cross-Width Sub-Alias Hazard Detection (12t vs 4t vs 1t)
-    // -------------------------------------------------------------------------
-    reg [3:0] wr_addr_12t;
-    always @(*) begin
-        wr_addr_12t = 4'd0;
-        case (cmd)
-            4'b0010: if (param_0 == 4'b0000 || param_0 == 4'b0010 ||
-                         param_0 == 4'b0101 || (param_0 == 4'b1101 && param_1[1:0] == 2'b00) || mode_switch && param_0 == 4'b0100)
-                         wr_addr_12t = param_2;
-            4'b1100: if (!param_1[0] && param_2[0])
-                         wr_addr_12t = param_0;
-            4'b0111: if (mode_switch) wr_addr_12t = param_2;
-            default: ;
-        endcase
-    end
-
-    wire uses_12t_1 = (rd_addr_12t == 4'd1) || (wr_addr_12t == 4'd1);
-    wire uses_12t_2 = (rd_addr_12t == 4'd2) || (wr_addr_12t == 4'd2);
-    wire uses_12t_3 = (rd_addr_12t == 4'd3) || (wr_addr_12t == 4'd3);
-
-    reg [2:0] wr_addr_4t;
-    reg       wr_en_4t;
-    always @(*) begin
-        wr_addr_4t = 3'd0;
-        wr_en_4t   = 1'b0;
-        case (cmd)
-            4'b0001: if (param_0 == 4'b0001) begin
-                wr_addr_4t = {1'b0, param_1[3:2]} + 3'd3;
-                wr_en_4t   = 1'b1;
-            end else if (param_0 == 4'b0010 || param_0 == 4'b0011) begin
-                wr_addr_4t = param_1[3:1];
-                wr_en_4t   = 1'b1;
-            end
-            4'b0010: if (param_0 == 4'b0100 || param_0 == 4'b0110 ||
-                        (param_0 == 4'b1101 && param_1[1:0] == 2'b01)||mode_switch && param_0 == 4'b1000 && !param_2[0]) begin
-                wr_addr_4t = param_2[3:1];
-                wr_en_4t   = 1'b1;
-            end
-            4'b0011, 4'b0100, 4'b0110, 4'b1011: begin
-                wr_addr_4t = param_2[3:1];
-                wr_en_4t   = 1'b1;
-            end
-            4'b0101: begin
-                wr_addr_4t = param_2[2:0];
-                wr_en_4t   = 1'b1;
-            end
-            4'b1100: if (!param_1[0] && !param_2[0]) begin
-                wr_addr_4t = param_1[3:1];
-                wr_en_4t   = 1'b1;
-            end else if (param_1[0] && param_2[0]) begin
-                wr_addr_4t = param_0[3:1];
-                wr_en_4t   = 1'b1;
-            end
-            default: ;
-        endcase
-    end
-
-    wire uses_4t_6 = (rd_addr_4t_a == 3'd6) || (rd_addr_4t_b == 3'd6) ||
-                     (rd_addr_4t_c == 3'd6) || (wr_en_4t && wr_addr_4t == 3'd6);
-    wire uses_4t_7 = (rd_addr_4t_a == 3'd7) || (rd_addr_4t_b == 3'd7) ||
-                     (rd_addr_4t_c == 3'd7) || (wr_en_4t && wr_addr_4t == 3'd7);
-
-    wire hazard_12t_vs_4t = alias_active_4t && (
-        (uses_12t_1 && (alias_addr_4t <= 3'd2)) ||
-        (uses_12t_2 && (alias_addr_4t >= 3'd3 && alias_addr_4t <= 3'd5)) ||
-        (uses_12t_3 && (alias_addr_4t >= 3'd6))
-    );
-    wire hazard_12t_vs_1t = alias_active_1t && uses_12t_3;
-    wire hazard_4t_vs_1t  = alias_active_1t && (
-        (uses_4t_6 && !alias_addr_1t[2]) ||
-        (uses_4t_7 &&  alias_addr_1t[2])
-    );
-    wire sub_alias_stall = hazard_12t_vs_4t || hazard_12t_vs_1t || hazard_4t_vs_1t;
-
+    assign sb_rd_12t_data_a = shared_rd_12t;
+    
+    /*
     task write_any_reg_12t;
         input        use_mask;
         input        w_allow;
@@ -465,7 +345,7 @@ module brains(
         reg   [23:0] wdata;
         begin
             if (w_allow) begin
-                wdata = (alias_addr_12t == 4'd15 && use_mask) ? apply_mask_12t(data_12t, am_buff_12t) : data_12t;
+                wdata = use_mask ? apply_mask_12t(data_12t, am_buff_12t) : data_12t;
                 case (addr)
                     4'd0: stack_pc <= wdata;
                     4'd1:  {sp0_trib2, sp0_trib1, sp0_trib0} <= wdata;
@@ -488,10 +368,6 @@ module brains(
                     4'd14: gp_reg_14 <= wdata;
                     default: ;
                 endcase
-                if (alias_addr_12t == addr && addr != 4'd15) begin
-                    alias_addr_12t <= 4'd15;
-                    am_buff_12t    <= 24'h555555;
-                end
             end
         end
     endtask
@@ -504,7 +380,7 @@ module brains(
         reg   [7:0] wdata;
         begin
             if (w_allow) begin
-                wdata = (!alias_active_4t && use_mask) ? apply_mask_4t(data_4t, am_buff_4t) : data_4t;
+                wdata = use_mask ? apply_mask_4t(data_4t, am_buff_4t) : data_4t;
                 case (addr_4t)
                     3'd0: sp0_trib0 <= wdata;
                     3'd1: sp0_trib1 <= wdata;
@@ -515,14 +391,10 @@ module brains(
                     3'd6: {spf_flag3, spf_flag2, spf_flag1, spf_flag0} <= wdata;
                     3'd7: {spf_flag7, spf_flag6, spf_flag5, spf_flag4} <= wdata;
                 endcase
-                if (alias_active_4t && (alias_addr_4t == addr_4t)) begin
-                    alias_active_4t <= 1'b0;
-                    am_buff_4t      <= 8'h55;
-                end
             end
         end
     endtask
-
+    /*
     task write_any_reg_1t;
         input       use_mask;
         input       w_allow;
@@ -531,7 +403,7 @@ module brains(
         reg   [1:0] wdata;
         begin
             if (w_allow) begin
-                wdata = (!alias_active_1t && use_mask) ? apply_mask_1t(data_1t, am_buff_1t) : data_1t;
+                wdata = use_mask ? apply_mask_1t(data_1t, am_buff_1t) : data_1t;
                 case (addr_1t)
                     3'd0: spf_flag0 <= wdata;
                     3'd1: spf_flag1 <= wdata;
@@ -542,45 +414,10 @@ module brains(
                     3'd6: spf_flag6 <= wdata;
                     3'd7: spf_flag7 <= wdata;
                 endcase
-                if (alias_active_1t && (alias_addr_1t == addr_1t)) begin
-                    alias_active_1t <= 1'b0;
-                    am_buff_1t      <= 2'b01;
-                end
             end
         end
     endtask
-
-    task execute_alias_write;
-        input active;
-        begin
-            if (active) begin
-                if (alias_addr_12t != 4'd15) begin
-                    if (write_allow)
-                        write_any_reg_12t(1'b0, 1'b1, alias_addr_12t, am_buff_12t);
-                    else begin
-                        alias_addr_12t <= 4'd15;
-                        am_buff_12t    <= 24'h555555;
-                    end
-                end
-                if (alias_active_4t) begin
-                    if (write_allow)
-                        write_any_reg_4t(1'b0, 1'b1, alias_addr_4t, am_buff_4t);
-                    else begin
-                        alias_active_4t <= 1'b0;
-                        am_buff_4t      <= 8'h55;
-                    end
-                end
-                if (alias_active_1t) begin
-                    if (write_allow)
-                        write_any_reg_1t(1'b0, 1'b1, alias_addr_1t, am_buff_1t);
-                    else begin
-                        alias_active_1t <= 1'b0;
-                        am_buff_1t      <= 2'b01;
-                    end
-                end
-            end
-        end
-    endtask
+    */
 
     //takes thing and badabing bada boom
 function signed [6:0] trit4_to_s7;
@@ -629,6 +466,29 @@ wire [23:0] cmp_a = to_mono_12t(tmp_12t_lat);
 wire [23:0] cmp_b = to_mono_12t(shared_rd_12t);
 wire [1:0]  cmp_res = (cmp_a == cmp_b) ? 2'b10 : (cmp_a > cmp_b) ? 2'b01 : 2'b00;
 
+
+
+reg        wb_12t_en, wb_12t_mask;
+reg [3:0]  wb_12t_addr;
+reg [23:0] wb_12t_data, wdata_12t;
+
+reg        wb_4t_en, wb_4t_mask;
+reg [2:0]  wb_4t_addr;
+reg [7:0]  wb_4t_data, wdata_4t;
+
+reg        wb_1t_en, wb_1t_mask;
+reg [2:0]  wb_1t_addr;
+reg [1:0]  wb_1t_data, wdata_1t;
+
+
+function [7:0] neg_4t;
+    input [7:0] v;
+    begin
+        neg_4t = {v[7], ~(v[7]|v[6]), v[5], ~(v[5]|v[4]),
+                  v[3], ~(v[3]|v[2]), v[1], ~(v[1]|v[0])};
+    end
+endfunction
+
     always @(posedge clk) begin
         if (!rst_n) begin
             execute_stage              <= 2'b00;
@@ -639,11 +499,6 @@ wire [1:0]  cmp_res = (cmp_a == cmp_b) ? 2'b10 : (cmp_a > cmp_b) ? 2'b01 : 2'b00
             pc_w_data                  <= 24'hAAAAAA;
             carry_reg                  <= 2'b10;
             mac_carry                  <= 2'b10;
-            alias_addr_12t             <= 4'd15;
-            alias_addr_4t              <= 3'd0;
-            alias_addr_1t              <= 3'd0;
-            alias_active_4t            <= 1'b0;
-            alias_active_1t            <= 1'b0;
             am_buff_12t                <= 24'h555555;
             am_buff_4t                 <= 8'h55;
             am_buff_1t                 <= 2'b01;
@@ -659,23 +514,31 @@ wire [1:0]  cmp_res = (cmp_a == cmp_b) ? 2'b10 : (cmp_a > cmp_b) ? 2'b01 : 2'b00
             alu_t1_a                   <= 2'b10;
             alu_t1_b                   <= 2'b10;
             tmp_12t_lat                <= 24'hAAAAAA;
-            alu_res_4t_lat             <= 8'hAA;
-            alu_res_1t_lat             <= 2'b10;
             // Register file (sp0, sp1, spf, mac_a..d, gp_reg_6..14) intentionally
             // left unreset to save GF180MCU DFF area, matching thread_command.v
         end else if(core_ce) begin
             cmd_done        <= 1'b0;
             pc_inc_enable   <= 1'b0;
             pc_w_enable     <= 1'b0;
-            do_housekeeping  = 1'b0;
 
+            //singular write bus
+            wb_12t_en = 1'b0; wb_12t_mask = 1'b0; wb_12t_addr = 4'd0; wb_12t_data = 24'hAAAAAA;
+            wb_4t_en  = 1'b0; wb_4t_mask  = 1'b0; wb_4t_addr  = 3'd0; wb_4t_data  = 8'hAA;
+            wb_1t_en  = 1'b0; wb_1t_mask  = 1'b0; wb_1t_addr  = 3'd0; wb_1t_data  = 2'b10;
             // -----------------------------------------------------------------
             // Idle / Command Intake (flushes pending aliases in background)
             // -----------------------------------------------------------------
             if (!cmd_valid && execute_stage == 2'b00) begin
-                do_housekeeping = 1'b1;
-                if (sb_wr_12t_en)    write_any_reg_12t(1'b0, 1'b1, sb_wr_12t_addr, sb_wr_12t_data);
-                if (sb_wr_1t_en)     write_any_reg_1t (1'b0, 1'b1, sb_wr_1t_addr,  sb_wr_1t_data);
+                if (sb_wr_12t_en) begin
+                    wb_12t_en   = 1'b1;
+                    wb_12t_data = sb_wr_12t_data;
+                    wb_12t_addr = sb_wr_12t_addr;
+                end
+                if (sb_wr_1t_en) begin
+                    wb_1t_en   = 1'b1;
+                    wb_1t_data = sb_wr_1t_data;
+                    wb_1t_addr = sb_wr_1t_addr;
+                end
                 if (sb_pc_inc)       pc_inc_enable <= 1'b1;
                 if (sb_pc_push_jump) begin
                     stack_pc <= pc_r_data;
@@ -692,9 +555,7 @@ wire [1:0]  cmp_res = (cmp_a == cmp_b) ? 2'b10 : (cmp_a > cmp_b) ? 2'b01 : 2'b00
             // Stage 0: Decode & Launch
             // -----------------------------------------------------------------
             end else if (cmd_valid && !cmd_done && execute_stage == 2'b00) begin
-                if (sub_alias_stall) begin
-                    do_housekeeping = 1'b1; // Flush conflicting alias, retry next clk
-                end else begin
+                
                     case (cmd)
                         // --- 0-Parameter Ops (sub-op in param_0) ---
                         4'b0000: begin
@@ -711,25 +572,19 @@ wire [1:0]  cmp_res = (cmp_a == cmp_b) ? 2'b10 : (cmp_a > cmp_b) ? 2'b01 : 2'b00
                                     am_buff_12t     <= 24'h555555;
                                     am_buff_4t      <= 8'h55;
                                     am_buff_1t      <= 2'b01;
-                                    alias_active_1t <= 1'b0;
-                                    alias_active_4t <= 1'b0;
-                                    alias_addr_12t  <= 4'd15;
                                 end
                                 4'b0101: write_allow <= 1'b0;   // Disable write
                                 4'b0110: write_allow <= 1'b1;   // Enable write
                                 4'b0111: if (write_allow) begin // Clear scratchpads
                                     {sp0_trib2, sp0_trib1, sp0_trib0} <= 24'hAAAAAA;
                                     {sp1_trib2, sp1_trib1, sp1_trib0} <= 24'hAAAAAA;
-                                    if (alias_addr_12t == 4'd1 || alias_addr_12t == 4'd2) alias_addr_12t <= 4'd15;
-                                    if (alias_active_4t && alias_addr_4t <= 3'd5)         alias_active_4t <= 1'b0;
                                 end
                                 4'b1000: if (write_allow) begin // Clear GP6..GP8
                                     gp_reg_6 <= 24'hAAAAAA;
                                     gp_reg_7 <= 24'hAAAAAA;
                                     gp_reg_8 <= 24'hAAAAAA;
-                                    if (alias_addr_12t >= 4'd6 && alias_addr_12t <= 4'd8) alias_addr_12t <= 4'd15;
                                 end
-                                4'b1010: do_housekeeping = 1'b1; // Explicit alias flush
+                                // 4'b1010: do_housekeeping = 1'b1; // Explicit alias flush
                                 4'b1011: pc_inc_enable  <= 1'b1; // Increment PC
                                 4'b1100: if (write_allow) begin  // MAC pump (no dest)
                                     mac_a <= mac_c;
@@ -743,7 +598,7 @@ wire [1:0]  cmp_res = (cmp_a == cmp_b) ? 2'b10 : (cmp_a > cmp_b) ? 2'b01 : 2'b00
                                     execute_stage <= 2'b01;
                                     cmd_done      <= 1'b0;
                                 end
-                                // FREE: 0000, 0100, 1001, 1110, 1111
+                                // FREE: 0000, 0100 ,1010, 1001, 1110, 1111
                                 default: ;
                             endcase
                         end
@@ -753,15 +608,22 @@ wire [1:0]  cmp_res = (cmp_a == cmp_b) ? 2'b10 : (cmp_a > cmp_b) ? 2'b01 : 2'b00
                             cmd_done   <= 1'b1;
                             case (param_0)
                                 4'b0001: begin // MAC read -> 4t regs 3..6
+                                    wb_4t_en   = write_allow;
+                                    wb_4t_mask = 1'b0;
+                                    wb_4t_addr = {1'b0, param_1[3:2]} + 3'd3;
+                                    // wb_4t_data = shared_rd_4t_a;
                                     case (param_1[1:0])
-                                        2'b00: write_any_reg_4t(1'b0, write_allow, {1'b0, param_1[3:2]} + 3'd3, mac_a);
-                                        2'b01: write_any_reg_4t(1'b0, write_allow, {1'b0, param_1[3:2]} + 3'd3, mac_b);
-                                        2'b10: write_any_reg_4t(1'b0, write_allow, {1'b0, param_1[3:2]} + 3'd3, mac_c);
-                                        2'b11: write_any_reg_4t(1'b0, write_allow, {1'b0, param_1[3:2]} + 3'd3, mac_d);
+                                        2'b00: wb_4t_data = mac_a;
+                                        2'b01: wb_4t_data = mac_b;
+                                        2'b10: wb_4t_data = mac_c;
+                                        2'b11: wb_4t_data = mac_d;
                                     endcase
                                 end
                                 4'b0010: if (write_allow) begin // MAC pump -> overflow dest
-                                    write_any_reg_4t(param_1[0], 1'b1, param_1[3:1], mac_a);
+                                    wb_4t_en   = 1'b1;
+                                    wb_4t_mask = param_1[0];
+                                    wb_4t_addr = param_1[3:1];
+                                    wb_4t_data = mac_a;
                                     mac_a <= mac_c;
                                     mac_b <= mac_d;
                                 end
@@ -775,43 +637,28 @@ wire [1:0]  cmp_res = (cmp_a == cmp_b) ? 2'b10 : (cmp_a > cmp_b) ? 2'b01 : 2'b00
                                             default: ;
                                         endcase
                                     end else begin
-                                        write_any_reg_4t(1'b0, 1'b1, param_1[3:1], 8'hAA);
+                                        wb_4t_en   = 1'b1;
+                                        wb_4t_mask = 1'b0;
+                                        wb_4t_addr = param_1[3:1];
+                                        wb_4t_data = 8'hAA;
                                     end
                                 end
                                 4'b0101, 4'b0110: begin // Load 12t mask (0101=single, 0110=persist)
-                                    if (alias_addr_12t == 4'd15) begin
-                                        if (write_allow) begin
-                                            am_buff_12t        <= shared_rd_12t;
-                                            mask_12t_singleuse <= (param_0 == 4'b0101);
-                                        end
-                                    end else begin
-                                        do_housekeeping = 1'b1;
-                                        execute_stage  <= 2'b01;
-                                        cmd_done       <= 1'b0;
+                                    if (write_allow) begin
+                                        am_buff_12t        <= shared_rd_12t;
+                                        mask_12t_singleuse <= (param_0 == 4'b0101);
                                     end
                                 end
                                 4'b0111: begin // Load 4t mask
-                                    if (!alias_active_4t) begin
-                                        if (write_allow) begin
-                                            am_buff_4t        <= shared_rd_4t_a;
-                                            mask_4t_singleuse <= ~param_1[0];
-                                        end
-                                    end else begin
-                                        do_housekeeping = 1'b1;
-                                        execute_stage  <= 2'b01;
-                                        cmd_done       <= 1'b0;
+                                    if (write_allow) begin
+                                        am_buff_4t        <= shared_rd_4t_a;
+                                        mask_4t_singleuse <= ~param_1[0];
                                     end
                                 end
                                 4'b1000: begin // Load 1t mask
-                                    if (!alias_active_1t) begin
-                                        if (write_allow) begin
-                                            am_buff_1t        <= shared_rd_1t_a;
-                                            mask_1t_singleuse <= ~param_1[0];
-                                        end
-                                    end else begin
-                                        do_housekeeping = 1'b1;
-                                        execute_stage  <= 2'b01;
-                                        cmd_done       <= 1'b0;
+                                    if (write_allow) begin
+                                        am_buff_1t        <= shared_rd_1t_a;
+                                        mask_1t_singleuse <= ~param_1[0];
                                     end
                                 end
                                 4'b0100: begin
@@ -819,16 +666,13 @@ wire [1:0]  cmp_res = (cmp_a == cmp_b) ? 2'b10 : (cmp_a > cmp_b) ? 2'b01 : 2'b00
                                         //first check if the modes are right
                                         //its not necessary but it's safe
                                         //then if the alias is not active, do a funny
-                                        if (alias_addr_12t == 4'd15) begin
-                                            if (write_allow) begin
-                                                alias_addr_12t <= param_1;
-                                                //flips it around
-                                                am_buff_12t <= {shared_rd_12t[1:0],shared_rd_12t[3:2],shared_rd_12t[5:4],shared_rd_12t[7:6],shared_rd_12t[9:8],shared_rd_12t[11:10],shared_rd_12t[13:12],shared_rd_12t[15:14],shared_rd_12t[17:16],shared_rd_12t[19:18],shared_rd_12t[21:20],shared_rd_12t[23:22]};
-                                            end
-                                        end else begin
-                                            do_housekeeping = 1'b1;
-                                            execute_stage  <= 2'b01;
-                                            cmd_done       <= 1'b0;
+                                        
+                                        if (write_allow) begin
+                                            //flips it around
+                                            wb_12t_en   = 1'b1;
+                                            wb_12t_mask = 1'b0;
+                                            wb_12t_addr = param_1;
+                                            wb_12t_data = {shared_rd_12t[1:0],shared_rd_12t[3:2],shared_rd_12t[5:4],shared_rd_12t[7:6],shared_rd_12t[9:8],shared_rd_12t[11:10],shared_rd_12t[13:12],shared_rd_12t[15:14],shared_rd_12t[17:16],shared_rd_12t[19:18],shared_rd_12t[21:20],shared_rd_12t[23:22]};
                                         end
                                     end
                                 end
@@ -845,23 +689,97 @@ wire [1:0]  cmp_res = (cmp_a == cmp_b) ? 2'b10 : (cmp_a > cmp_b) ? 2'b01 : 2'b00
                                     tmp_12t_lat   <= shared_rd_12t;
                                     execute_stage <= 2'b01;
                                 end
-                                4'b0001, 4'b0011, 4'b0100, 4'b1100, 4'b1101: begin
-                                    if (alias_addr_12t != 4'd15) do_housekeeping = 1'b1;
-                                    execute_stage <= 2'b01;
+                                
+                                4'b0001: begin // 1t Imm Write
+                                    if(write_allow) begin
+                                        if (param_1[1:0] == 2'b10)
+                                            carry_reg <= param_2[0] ? apply_mask_1t(param_1[3:2], am_buff_1t) : param_1[3:2];
+                                        else
+                                            wb_1t_en   = 1'b1;
+                                            wb_1t_mask = param_1[0];
+                                            wb_1t_addr = param_2[3:1];
+                                            wb_1t_data = param_1[3:2];
+                                        if (param_2[0] && mask_1t_singleuse) am_buff_1t <= 2'b01;
+                                    end
+                                    cmd_done <= 1'b1;
                                 end
+                                4'b0011: begin // 1t Move
+                                    if(write_allow) begin
+                                        wb_1t_en   = 1'b1;
+                                        wb_1t_mask = param_1[0];
+                                        wb_1t_addr = param_2[3:1];
+                                        wb_1t_data = shared_rd_1t_a;
+                                        if (param_1[0] && mask_1t_singleuse) am_buff_1t <= 2'b01;
+                                    end
+                                    cmd_done <= 1'b1;
+                                end
+                                4'b0100: begin // 4t Move
+                                    if(write_allow) begin
+                                        wb_4t_en   = 1'b1;
+                                        wb_4t_mask = param_1[0];
+                                        wb_4t_addr = param_2[3:1];
+                                        wb_4t_data = shared_rd_4t_a;
+                                        if (param_1[0] && mask_4t_singleuse) am_buff_4t <= 8'h55;
+                                    end
+                                    cmd_done <= 1'b1;
+                                end
+                                4'b1100: begin // Generate Mask into am_buff_12t
+                                    if(write_allow) begin
+                                        if (param_1 == 4'd0) begin
+                                        end else begin
+                                            am_buff_12t        <= 24'h555555;
+                                            mask_12t_singleuse <= ~param_2[1];
+                                            case (param_1)
+                                                4'd1: am_buff_12t[7:0]   <= {4{param_2[3:2]}};
+                                                4'd2: am_buff_12t[15:8]  <= {4{param_2[3:2]}};
+                                                4'd3: am_buff_12t[23:16] <= {4{param_2[3:2]}};
+                                                default: am_buff_12t[(param_1 - 4'd4)*2 +: 2] <= param_2[3:2];
+                                            endcase
+                                        end
+                                    end
+                                    cmd_done <= 1'b1;
+                                end
+                                4'b1101: begin // Generate Value (fill 12t / 4t / 1t)
+                                    if(write_allow) begin
+                                        case (param_1[1:0])
+                                            2'b00: begin
+                                                wb_12t_en   = 1'b1;
+                                                wb_12t_mask = 1'b0;
+                                                wb_12t_addr = param_2;
+                                                wb_12t_data = {12{param_1[3:2]}};
+                                            end
+                                            2'b01: begin
+                                                wb_4t_en   = 1'b1;
+                                                wb_4t_mask = param_2[0];
+                                                wb_4t_addr = param_2[3:1];
+                                                wb_4t_data = {4{param_1[3:2]}};
+                                            end
+                                            2'b10: begin
+                                                wb_1t_en   = 1'b1;
+                                                wb_1t_mask = param_2[0];
+                                                wb_1t_addr = param_2[3:1];
+                                                wb_1t_data = param_1[3:2];
+                                            end
+                                            default: ;
+                                        endcase
+                                    end
+                                    cmd_done <= 1'b1;
+                                end
+
+                                //updated swaps
                                 4'b0101: begin // 12t Swap
-                                    if (alias_addr_12t != 4'd15) do_housekeeping = 1'b1;
                                     tmp_12t_lat   <= shared_rd_12t;
                                     execute_stage <= 2'b01;
                                 end
                                 4'b0110: begin // 4t Swap
-                                    if (alias_active_4t) do_housekeeping = 1'b1;
+                                    tmp_12t_lat[7:0] <= shared_rd_4t_a;
                                     execute_stage <= 2'b01;
                                 end
                                 4'b0111: begin // 1t Swap
-                                    if (alias_active_1t) do_housekeeping = 1'b1;
+                                    tmp_12t_lat[1:0] <= shared_rd_1t_a;
                                     execute_stage <= 2'b01;
                                 end
+
                                 4'b1111: begin // MAC multiply / seed (no pump)
                                     alu_command   <= 3'd2;
                                     alu_t4_a      <= shared_rd_4t_a;
@@ -875,24 +793,117 @@ wire [1:0]  cmp_res = (cmp_a == cmp_b) ? 2'b10 : (cmp_a > cmp_b) ? 2'b01 : 2'b00
                                             //save shift result to 1 trit flag loc
                                             //two piece mcnugget solution
                                             if(write_allow)begin
+                                                wb_1t_en   = 1'b1;
+                                                wb_1t_mask = 1'b0;
+                                                wb_1t_addr = param_2[3:1];
                                                 if(shared_rd_4t_a[3]) begin
-                                                    write_any_reg_1t(1'b0,1'b1,param_2[3:1],2'b00); 
+                                                    wb_1t_data = 2'b00;
                                                 end else if(shared_rd_4t_a[5]) begin
-                                                    write_any_reg_1t(1'b0,1'b1,param_2[3:1],2'b10); 
+                                                    wb_1t_data = 2'b10;
                                                 end
                                                 else begin
-                                                    write_any_reg_1t(1'b0,1'b1,param_2[3:1],2'b01); 
+                                                    wb_1t_data = 2'b01;
                                                 end
-                                                cmd_done   <= 1'b1;
                                             end
+                                            cmd_done   <= 1'b1;
                                         end else begin
-                                            if (alias_active_4t) begin
-                                                do_housekeeping = 1'b1;
+                                            // alignment of mantissa and write out the result
+                                            //make sure to use the proper address
+                                            //so we go from lsb to msb and find the first one that isn't 0
+                                            //first using our handy graph we assign the mappings
+                                            //absolutely diabolical setup here
+                                            //we use MASK and data
+                                            //mask, wen,
+                                            //mask is used here for the general mapping
+                                            //combinational readouts first
+                                            //if any trit less than 5 is not 0
+                                            /*
+                                            if(mode_switch)begin
+                                                //using non blockings now
+                                                tmp_12t_lat[7:6] <= 2'b00;
+                                                if(!shared_rd_12t[1] | !shared_rd_12t[3] | !shared_rd_12t[5] | !shared_rd_12t[7] | !shared_rd_12t[9]) begin
+                                                    tmp_12t_lat[5:4] <= 2'b10;
+                                                    //trit2 is now 0
+                                                    //if any trit 0 or trit 1 is not 0
+                                                    if(!shared_rd_12t[1] | !shared_rd_12t[3]) begin
+                                                        tmp_12t_lat[3:2] <= 2'b10;
+                                                        //trit 1 is now 0
+                                                        if(!shared_rd_12t[1])begin
+                                                            tmp_12t_lat[1:0] <= 2'b10;
+                                                        end
+                                                        else begin
+                                                            tmp_12t_lat[1:0] <= 2'b01;
+                                                        end
+                                                    end
+                                                    else begin
+                                                        tmp_12t_lat[3:2] <= 2'b11;
+                                                        //3 possible outcomes
+                                                        if(!shared_rd_12t[5])begin
+                                                            tmp_12t_lat[1:0] <= 2'b00;
+                                                        end
+                                                        else if (!shared_rd_12t[7])begin
+                                                            tmp_12t_lat[1:0] <= 2'b10;
+                                                        end
+                                                        else begin
+                                                            tmp_12t_lat[1:0] <= 2'b01;
+                                                        end
+                                                    end
+                                                end else begin
+
+                                                    tmp_12t_lat[5:4] <= 2'b01;
+                                                    //else trit 2 is now +1 
+                                                    if(!shared_rd_12t[11] | !shared_rd_12t[13] | !shared_rd_12t[15]) begin
+                                                        tmp_12t_lat[3:2] <= 2'b00;
+                                                        if(!shared_rd_12t[11])begin
+                                                            tmp_12t_lat[1:0] <= 2'b00;
+                                                        end
+                                                        else if (!shared_rd_12t[13])begin
+                                                            tmp_12t_lat[1:0] <= 2'b10;
+                                                        end
+                                                        else begin
+                                                            tmp_12t_lat[1:0] <= 2'b01;
+                                                        end
+                                                    end else if (!shared_rd_12t[17] | !shared_rd_12t[19] | !shared_rd_12t[21])begin
+                                                        tmp_12t_lat[3:2] <= 2'b10;
+
+                                                        if(!shared_rd_12t[17])begin
+                                                            tmp_12t_lat[1:0] <= 2'b00;
+                                                        end
+                                                        else if (!shared_rd_12t[19])begin
+                                                            tmp_12t_lat[1:0] <= 2'b10;
+                                                        end
+                                                        else begin
+                                                            tmp_12t_lat[1:0] <= 2'b01;
+                                                        end
+                                                    end else begin
+                                                        tmp_12t_lat[3:0] <= 4'b0100; //just one combination
+                                                    end
+                                                end
+                                                //2nd param store addr
+                                            end
+                                            */
+                                            if(mode_switch)begin
+                                                casex ({shared_rd_12t[21], shared_rd_12t[19], shared_rd_12t[17],
+                                                        shared_rd_12t[15], shared_rd_12t[13], shared_rd_12t[11],
+                                                        shared_rd_12t[9],  shared_rd_12t[7],  shared_rd_12t[5],
+                                                        shared_rd_12t[3],  shared_rd_12t[1]})
+                                                    11'bxxxxxxxxxx0: tmp_12t_lat[7:0] <= 8'b00_10_10_10; // trit 0
+                                                    11'bxxxxxxxxx01: tmp_12t_lat[7:0] <= 8'b00_10_10_01; // trit 1
+                                                    11'bxxxxxxxx011: tmp_12t_lat[7:0] <= 8'b00_10_01_00; // trit 2 (fixed 2'b11 -> 2'b01)
+                                                    11'bxxxxxxx0111: tmp_12t_lat[7:0] <= 8'b00_10_01_10; // trit 3
+                                                    11'bxxxxxx01111: tmp_12t_lat[7:0] <= 8'b00_10_01_01; // trit 4
+                                                    11'bxxxxx011111: tmp_12t_lat[7:0] <= 8'b00_01_00_00; // trit 5
+                                                    11'bxxxx0111111: tmp_12t_lat[7:0] <= 8'b00_01_00_10; // trit 6
+                                                    11'bxxx01111111: tmp_12t_lat[7:0] <= 8'b00_01_00_01; // trit 7
+                                                    11'bxx011111111: tmp_12t_lat[7:0] <= 8'b00_01_10_00; // trit 8
+                                                    11'bx0111111111: tmp_12t_lat[7:0] <= 8'b00_01_10_10; // trit 9
+                                                    11'b01111111111: tmp_12t_lat[7:0] <= 8'b00_01_10_01; // trit 10
+                                                    default:         tmp_12t_lat[7:0] <= 8'b00_01_01_00; // trit 11 / all zero
+                                                endcase
                                             end
                                             execute_stage <= 2'b01;
-                                            tmp_12t_lat   <= shared_rd_12t;
                                         end
-                                    end
+                                    end else cmd_done <= 1'b1;
                                 end
                                 4'b1110: begin
                                     //compare ops 
@@ -910,7 +921,7 @@ wire [1:0]  cmp_res = (cmp_a == cmp_b) ? 2'b10 : (cmp_a > cmp_b) ? 2'b01 : 2'b00
                         4'b0011: begin // 4t Add / Sub
                             alu_command   <= 3'd1;
                             alu_t4_a      <= shared_rd_4t_a;
-                            alu_t4_b      <= param_0[0] ? apply_mask_4t(shared_rd_4t_b, 8'h00) : shared_rd_4t_b;
+                            alu_t4_b      <= param_0[0] ? neg_4t(shared_rd_4t_b) : shared_rd_4t_b;
                             alu_t1_a      <= carry_reg;
                             execute_stage <= 2'b01;
                         end
@@ -918,8 +929,8 @@ wire [1:0]  cmp_res = (cmp_a == cmp_b) ? 2'b10 : (cmp_a > cmp_b) ? 2'b01 : 2'b00
                         4'b0100: begin
                             //mac cannons? in atmosphere?
                             alu_command   <= 3'd2;
-                            alu_t4_a      <= (param_0[0] && !alias_active_4t) ? apply_mask_4t(shared_rd_4t_a, am_buff_4t) : shared_rd_4t_a;
-                            alu_t4_b      <= (param_1[0] && !alias_active_4t) ? apply_mask_4t(shared_rd_4t_b, am_buff_4t) : shared_rd_4t_b;
+                            alu_t4_a      <= param_0[0] ? masked_rd_4t_a : shared_rd_4t_a;
+                            alu_t4_b      <= param_1[0] ? apply_mask_4t(shared_rd_4t_b, am_buff_4t) : shared_rd_4t_b;
                             execute_stage <= 2'b01;
                         end
 
@@ -934,7 +945,7 @@ wire [1:0]  cmp_res = (cmp_a == cmp_b) ? 2'b10 : (cmp_a > cmp_b) ? 2'b01 : 2'b00
 
                         4'b0110: begin // 4t Trit Shift
                             alu_command   <= 3'd7;
-                            alu_t4_a      <= (param_0[0] && !alias_active_4t) ? apply_mask_4t(shared_rd_4t_a, am_buff_4t) : shared_rd_4t_a;
+                            alu_t4_a      <= param_0[0] ? masked_rd_4t_a : shared_rd_4t_a;
                             alu_t1_a      <= param_1[0] ? {1'b0, param_2[0]} : 2'b10;
                             tritshift_tritwise_command <= {
                                 ~param_2[0],
@@ -968,8 +979,6 @@ wire [1:0]  cmp_res = (cmp_a == cmp_b) ? 2'b10 : (cmp_a > cmp_b) ? 2'b01 : 2'b00
                             cmd_done   <= 1'b1;
                         end
                     endcase
-                end
-
             // -----------------------------------------------------------------
             // Stage 1 & Stage 2: Multi-Cycle Commit / Writeback
             // -----------------------------------------------------------------
@@ -992,8 +1001,8 @@ wire [1:0]  cmp_res = (cmp_a == cmp_b) ? 2'b10 : (cmp_a > cmp_b) ? 2'b01 : 2'b00
                                       cmd == 4'b0101 || cmd == 4'b0110 ||
                                       cmd == 4'b1000 || cmd == 4'b1001 ||
                                       cmd == 4'b1010) begin
-                            alu_res_4t_lat <= alu_t4_o;
-                            alu_res_1t_lat <= alu_t1_o;
+                            tmp_12t_lat[7:0] <= alu_t4_o;
+                            tmp_12t_lat[9:8] <= alu_t1_o;
                             if (cmd == 4'b0010 && param_0 == 4'b1111) begin
                                 if (write_allow) begin
                                     if (param_1[3]) begin // MAC seed -> B,A
@@ -1022,186 +1031,102 @@ wire [1:0]  cmp_res = (cmp_a == cmp_b) ? 2'b10 : (cmp_a > cmp_b) ? 2'b01 : 2'b00
                             end
 
                         // Deferred 1-Param Mask Loads (after Stage 0 alias flush)
+                        /*
                         end else if (cmd == 4'b0001) begin
-                            if (write_allow) begin
+                            //if (write_allow) begin
                                 case (param_0)
-                                    4'b0101, 4'b0110: begin
-                                        am_buff_12t        <= shared_rd_12t;
-                                        mask_12t_singleuse <= (param_0 == 4'b0101);
-                                    end
-                                    4'b0111: begin
-                                        am_buff_4t        <= shared_rd_4t_a;
-                                        mask_4t_singleuse <= ~param_1[0];
-                                    end
-                                    4'b1000: begin
-                                        am_buff_1t        <= shared_rd_1t_a;
-                                        mask_1t_singleuse <= ~param_1[0];
-                                    end
+                                    // 4'b0101, 4'b0110: begin
+                                    //     am_buff_12t        <= shared_rd_12t;
+                                    //     mask_12t_singleuse <= (param_0 == 4'b0101);
+                                    // end
+                                    // 4'b0111: begin
+                                    //     am_buff_4t        <= shared_rd_4t_a;
+                                    //     mask_4t_singleuse <= ~param_1[0];
+                                    // end
+                                    // 4'b1000: begin
+                                    //     am_buff_1t        <= shared_rd_1t_a;
+                                    //     mask_1t_singleuse <= ~param_1[0];
+                                    // end
                                     4'b0100: begin
                                         if(mode_switch) begin
-                                        alias_addr_12t <= param_1;
-                                        am_buff_12t <= {shared_rd_12t[1:0],shared_rd_12t[3:2],shared_rd_12t[5:4],shared_rd_12t[7:6],shared_rd_12t[9:8],shared_rd_12t[11:10],shared_rd_12t[13:12],shared_rd_12t[15:14],shared_rd_12t[17:16],shared_rd_12t[19:18],shared_rd_12t[21:20],shared_rd_12t[23:22]};                                            
+                                        write_any_reg_12t(1'b0,1'b1,param_1, {shared_rd_12t[1:0],shared_rd_12t[3:2],shared_rd_12t[5:4],shared_rd_12t[7:6],shared_rd_12t[9:8],shared_rd_12t[11:10],shared_rd_12t[13:12],shared_rd_12t[15:14],shared_rd_12t[17:16],shared_rd_12t[19:18],shared_rd_12t[21:20],shared_rd_12t[23:22]});                                            
                                         end
                                     end
                                     default: ;
-                                endcase
-                            end
+                               endcase
+                            //end
                             execute_stage <= 2'b00;
                             cmd_done      <= 1'b1;
 
                         // 2-Param Non-ALU Commits
+                        */
                         end else if (cmd == 4'b0010) begin
+                            execute_stage <= 2'b10;
+                            cmd_done      <= 1'b0;
                             if (write_allow) begin
                                 case (param_0)
                                     4'b0000, 4'b0010: begin // 12t Copy (unmasked / masked)
-                                        write_any_reg_12t(param_0[1], 1'b1, param_2, tmp_12t_lat);
+                                        wb_12t_en   = 1'b1;
+                                        wb_12t_mask = param_0[1];
+                                        wb_12t_addr = param_2;
+                                        wb_12t_data = tmp_12t_lat;
+                                        // write_any_reg_12t(param_0[1], 1'b1, param_2, tmp_12t_lat);
                                         if (param_0[1] && mask_12t_singleuse) am_buff_12t <= 24'h555555;
+                                        cmd_done <= 1'b1;
+                                        execute_stage <= 2'b00;
                                     end
-                                    4'b0001: begin // 1t Imm Write
-                                        if (param_1[1:0] == 2'b10)
-                                            carry_reg <= (param_2[0] && !alias_active_1t) ? apply_mask_1t(param_1[3:2], am_buff_1t) : param_1[3:2];
-                                        else
-                                            write_any_reg_1t(param_2[0], 1'b1, param_2[3:1], param_1[3:2]);
-                                        if (param_2[0] && mask_1t_singleuse) am_buff_1t <= 2'b01;
+                                    4'b1000: begin
+                                        wb_4t_en   = 1'b1;
+                                        wb_4t_mask = 1'b0;
+                                        wb_4t_addr = param_2[3:1];
+                                        wb_4t_data = tmp_12t_lat[7:0];
+                                        execute_stage <= 2'b00;
+                                        cmd_done      <= 1'b1;
                                     end
-                                    4'b0011: begin // 1t Move
-                                        write_any_reg_1t(param_1[0], 1'b1, param_2[3:1], shared_rd_1t_a);
-                                        if (param_1[0] && mask_1t_singleuse) am_buff_1t <= 2'b01;
-                                    end
-                                    4'b0100: begin // 4t Move
-                                        write_any_reg_4t(param_1[0], 1'b1, param_2[3:1], shared_rd_4t_a);
-                                        if (param_1[0] && mask_4t_singleuse) am_buff_4t <= 8'h55;
-                                    end
+                                    // 4'b0001, 4'b0011, 4'b0100, 4'b1100, 4'b1101: begin
                                     4'b0101: begin // 12t Swap
-                                        am_buff_12t    <= tmp_12t_lat;
-                                        alias_addr_12t <= param_2;
-                                        write_any_reg_12t(1'b0, 1'b1, param_1, shared_rd_12t);
+                                        wb_12t_en   = 1'b1;
+                                        wb_12t_mask = 1'b0;
+                                        wb_12t_addr = param_1;
+                                        wb_12t_data = shared_rd_12t;                                        
                                     end
                                     4'b0110: begin // 4t Swap
-                                        am_buff_4t      <= shared_rd_4t_a;
-                                        alias_addr_4t   <= param_2[3:1];
-                                        alias_active_4t <= 1'b1;
-                                        write_any_reg_4t(1'b0, 1'b1, param_1[3:1], shared_rd_4t_b);
+                                        wb_4t_en   = 1'b1;
+                                        wb_4t_mask = param_1[0];
+                                        wb_4t_addr = param_1[3:1];
+                                        wb_4t_data = shared_rd_4t_b;
                                     end
                                     4'b0111: begin // 1t Swap
-                                        am_buff_1t      <= shared_rd_1t_a;
-                                        alias_addr_1t   <= param_2[3:1];
-                                        alias_active_1t <= 1'b1;
-                                        write_any_reg_1t(1'b0, 1'b1, param_1[3:1], shared_rd_1t_b);
+                                        wb_1t_en   = 1'b1;
+                                        wb_1t_mask = param_1[0];
+                                        wb_1t_addr = param_1[3:1];
+                                        wb_1t_data = shared_rd_1t_b;
                                     end
                                     4'b1110: begin
                                         //unleash the compare op
-                                        write_any_reg_1t (1'b0, 1'b1, 3'b000, cmp_res);
+                                        wb_1t_en   = 1'b1;
+                                        wb_1t_mask = 1'b0;
+                                        wb_1t_addr = 3'b000;
+                                        wb_1t_data = cmp_res;
+                                        execute_stage <= 2'b00;
+                                        cmd_done      <= 1'b1;
                                     end
-                                    4'b1100: begin // Generate Mask into am_buff_12t
-                                        if (param_1 == 4'd0) begin
-                                        end else begin
-                                            am_buff_12t        <= 24'h555555;
-                                            mask_12t_singleuse <= ~param_2[1];
-                                            case (param_1)
-                                                4'd1: am_buff_12t[7:0]   <= {4{param_2[3:2]}};
-                                                4'd2: am_buff_12t[15:8]  <= {4{param_2[3:2]}};
-                                                4'd3: am_buff_12t[23:16] <= {4{param_2[3:2]}};
-                                                default: am_buff_12t[(param_1 - 4'd4)*2 +: 2] <= param_2[3:2];
-                                            endcase
-                                        end
-                                    end
-                                    4'b1101: begin // Generate Value (fill 12t / 4t / 1t)
-                                        case (param_1[1:0])
-                                            2'b00: write_any_reg_12t(1'b0, 1'b1, param_2,      {12{param_1[3:2]}});
-                                            2'b01: write_any_reg_4t (1'b0, 1'b1, param_2[3:1], {4{param_1[3:2]}});
-                                            2'b10: write_any_reg_1t (1'b0, 1'b1, param_2[3:1], param_1[3:2]);
-                                            default: ;
-                                        endcase
-                                    end
+
+                                  
                                     default: ;
                                 endcase
                             end
-                            execute_stage <= 2'b00;
-                            cmd_done      <= 1'b1;
+                            
                             //shuffled this into a 3 clocker
-                            if(param_0 == 4'b1000) begin
-                                // alignment of mantissa and write out the result
-                                //make sure to use the proper address
-                                //so we go from lsb to msb and find the first one that isn't 0
-                                //first using our handy graph we assign the mappings
-                                //absolutely diabolical setup here
-                                //we use MASK and data
-                                //mask, wen,
-                                //mask is used here for the general mapping
-                                //combinational readouts first
-                                //if any trit less than 5 is not 0
-                                if(mode_switch)begin
-                                    //using non blockings now
-                                    am_buff_4t[7:6] <= 2'b00;
-                                    if(!tmp_12t_lat[1] | !tmp_12t_lat[3] | !tmp_12t_lat[5] | !tmp_12t_lat[7] | !tmp_12t_lat[9]) begin
-                                        am_buff_4t[5:4] = 2'b10;
-                                        //trit2 is now 0
-                                        //if any trit 0 or trit 1 is not 0
-                                        if(!tmp_12t_lat[1] | !tmp_12t_lat[3]) begin
-                                            am_buff_4t[3:2] <= 2'b10;
-                                            //trit 1 is now 0
-                                            if(!tmp_12t_lat[1])begin
-                                                am_buff_4t[1:0] <= 2'b10;
-                                            end
-                                            else begin
-                                                am_buff_4t[1:0] <= 2'b01;
-                                            end
-                                        end
-                                        else begin
-                                            am_buff_4t[3:2] <= 2'b11;
-                                            //3 possible outcomes
-                                            if(!tmp_12t_lat[5])begin
-                                                am_buff_4t[1:0] <= 2'b00;
-                                            end
-                                            else if (!tmp_12t_lat[7])begin
-                                                am_buff_4t[1:0] <= 2'b10;
-                                            end
-                                            else begin
-                                                am_buff_4t[1:0] <= 2'b01;
-                                            end
-                                        end
-                                    end else begin
-
-                                        am_buff_4t[5:4] <= 2'b01;
-                                        //else trit 2 is now +1 
-                                        if(!tmp_12t_lat[11] | !tmp_12t_lat[13] | !tmp_12t_lat[15]) begin
-                                            am_buff_4t[3:2] <= 2'b00;
-                                            if(!tmp_12t_lat[11])begin
-                                                am_buff_4t[1:0] <= 2'b00;
-                                            end
-                                            else if (!tmp_12t_lat[13])begin
-                                                am_buff_4t[1:0] <= 2'b10;
-                                            end
-                                            else begin
-                                                am_buff_4t[1:0] <= 2'b01;
-                                            end
-                                        end else if (!tmp_12t_lat[17] | !tmp_12t_lat[19] | !tmp_12t_lat[21])begin
-                                            am_buff_4t[3:2] <= 2'b10;
-
-                                            if(!tmp_12t_lat[17])begin
-                                                am_buff_4t[1:0] <= 2'b00;
-                                            end
-                                            else if (!tmp_12t_lat[19])begin
-                                                am_buff_4t[1:0] <= 2'b10;
-                                            end
-                                            else begin
-                                                am_buff_4t[1:0] <= 2'b01;
-                                            end
-                                        end else begin
-                                            am_buff_4t[3:0] <= 4'b0100; //just one combination
-                                        end
-                                    end
-                                    //2nd param store addr
-                                end
-                                execute_stage <= 2'b10;
-                                cmd_done      <= 1'b0;
-                            end
+                            
 
                         // 4t Imm Load (1011) & Slice Transfer (1100)
                         end else if(cmd == 4'b0111)begin
                             if (write_allow) begin
-                                write_any_reg_12t(param_1[0], 1'b1, param_2, tmp_12t_lat);
+                                wb_12t_mask   = param_1[0];
+                                wb_12t_en = 1'b1;
+                                wb_12t_addr = param_2;
+                                wb_12t_data = tmp_12t_lat;
                                 if (param_1[0] && mask_12t_singleuse) am_buff_12t <= 24'h555555;
                             end
                             execute_stage <= 2'b00;
@@ -1209,33 +1134,47 @@ wire [1:0]  cmp_res = (cmp_a == cmp_b) ? 2'b10 : (cmp_a > cmp_b) ? 2'b01 : 2'b00
                         end
                         else begin
                             if (write_allow && cmd == 4'b1011) begin
-                                write_any_reg_4t(param_2[0], 1'b1, param_2[3:1], {param_0, param_1});
+                                wb_4t_en   = 1'b1;
+                                wb_4t_mask = param_2[0];
+                                wb_4t_addr = param_2[3:1];
+                                wb_4t_data = {param_0, param_1};
                                 if (param_2[0] && mask_4t_singleuse) am_buff_4t <= 8'h55;
                             end else if (write_allow && cmd == 4'b1100) begin
                                 if (!param_1[0]) begin // 12t <-> 4t
                                     if (!param_2[0]) begin // Extract 4t from 12t
-                                        write_any_reg_4t(param_2[1], 1'b1, param_1[3:1],
-                                            (param_2[3:2] == 2'd0) ? shared_rd_12t[7:0]  :
-                                            (param_2[3:2] == 2'd1) ? shared_rd_12t[15:8] : shared_rd_12t[23:16]);
+                                        wb_4t_en   = 1'b1;
+                                        wb_4t_mask = param_2[1];
+                                        wb_4t_addr = param_1[3:1];
+                                        wb_4t_data = (param_2[3:2] == 2'd0) ? shared_rd_12t[7:0]  :
+                                            (param_2[3:2] == 2'd1) ? shared_rd_12t[15:8] : shared_rd_12t[23:16];
                                         if (param_2[1] && mask_4t_singleuse) am_buff_4t <= 8'h55;
                                     end else begin         // Insert 4t into 12t
-                                        write_any_reg_12t(param_2[1], 1'b1, param_0,
+
+                                        wb_12t_en   = 1'b1;
+                                        wb_12t_mask = param_2[1];
+                                        wb_12t_addr = param_0;
+                                        wb_12t_data = 
                                             (param_2[3:2] == 2'd0) ? {shared_rd_12t[23:8],  shared_rd_4t_a} :
                                             (param_2[3:2] == 2'd1) ? {shared_rd_12t[23:16], shared_rd_4t_a, shared_rd_12t[7:0]} :
-                                                                     {shared_rd_4t_a, shared_rd_12t[15:0]});
+                                                                     {shared_rd_4t_a, shared_rd_12t[15:0]};
                                         if (param_2[1] && mask_12t_singleuse) am_buff_12t <= 24'h555555;
                                     end
                                 end else begin         // 4t <-> 1t
                                     if (!param_2[0]) begin // Extract 1t from 4t
-                                        write_any_reg_1t(param_2[1], 1'b1, param_1[3:1],
-                                            shared_rd_4t_a[param_2[3:2]*2 +: 2]);
+                                        wb_1t_en   = 1'b1;
+                                        wb_1t_mask = param_2[1];
+                                        wb_1t_addr = param_1[3:1];
+                                        wb_1t_data = shared_rd_4t_a[param_2[3:2]*2 +: 2]; //does this even work?
                                         if (param_2[1] && mask_1t_singleuse) am_buff_1t <= 2'b01;
                                     end else begin         // Insert 1t into 4t
-                                        write_any_reg_4t(param_2[1], 1'b1, param_0[3:1],
+                                        wb_4t_en   = 1'b1;
+                                        wb_4t_mask = param_2[1];
+                                        wb_4t_addr = param_0[3:1];
+                                        wb_4t_data =
                                             (param_2[3:2] == 2'd0) ? {shared_rd_4t_a[7:2], shared_rd_1t_a} :
                                             (param_2[3:2] == 2'd1) ? {shared_rd_4t_a[7:4], shared_rd_1t_a, shared_rd_4t_a[1:0]} :
                                             (param_2[3:2] == 2'd2) ? {shared_rd_4t_a[7:6], shared_rd_1t_a, shared_rd_4t_a[3:0]} :
-                                                                     {shared_rd_1t_a, shared_rd_4t_a[5:0]});
+                                                                     {shared_rd_1t_a, shared_rd_4t_a[5:0]};
                                         if (param_2[1] && mask_4t_singleuse) am_buff_4t <= 8'h55;
                                     end
                                 end
@@ -1248,7 +1187,10 @@ wire [1:0]  cmp_res = (cmp_a == cmp_b) ? 2'b10 : (cmp_a > cmp_b) ? 2'b01 : 2'b00
                     2'b10: begin
                         if (cmd == 4'b0100) begin // MAC pump + commit
                             if (write_allow) begin
-                                write_any_reg_4t(param_2[0], 1'b1, param_2[3:1], mac_a);
+                                wb_4t_en   = 1'b1;
+                                wb_4t_mask = param_2[0];
+                                wb_4t_addr = param_2[3:1];
+                                wb_4t_data = mac_a;
                                 mac_a     <= alu_t4_o;
                                 mac_b     <= mac_d;
                                 mac_carry <= alu_t1_o;
@@ -1259,24 +1201,56 @@ wire [1:0]  cmp_res = (cmp_a == cmp_b) ? 2'b10 : (cmp_a > cmp_b) ? 2'b01 : 2'b00
                             case (cmd)
                                 4'b0010: begin
                                     //the last phase of align, the writing to register with mask
-                                    if(param_0 == 4'b1000) write_any_reg_4t(1'b1,1'b1,param_2[3:1],8'b01010101);
+                                    case(param_0)
+                                        4'b0101: begin
+                                            wb_12t_en   = 1'b1;
+                                            wb_12t_mask = 1'b0;
+                                            wb_12t_addr = param_2;
+                                            wb_12t_data = tmp_12t_lat;
+                                        end
+                                        4'b0110: begin
+                                            wb_4t_en   = 1'b1;
+                                            wb_4t_mask = param_2[0];
+                                            wb_4t_addr = param_2[3:1];
+                                            wb_4t_data = tmp_12t_lat[7:0];
+                                            if ((param_1[0] || param_2[0]) && mask_4t_singleuse) am_buff_4t <= 8'h55;
+                                        end
+                                        4'b0111: begin
+                                            wb_1t_en   = 1'b1;
+                                            wb_1t_mask = param_2[0];
+                                            wb_1t_addr = param_2[3:1];
+                                            wb_1t_data = tmp_12t_lat[1:0];
+                                            if ((param_1[0] || param_2[0]) && mask_1t_singleuse) am_buff_1t <= 2'b01;
+                                            end
+                                    endcase
                                 end
                                 4'b0011: begin // Add / Sub
-                                    carry_reg <= alu_res_1t_lat;
-                                    write_any_reg_4t(param_2[0], 1'b1, param_2[3:1],
-                                        param_1[0] ? apply_mask_4t(alu_res_4t_lat, 8'h00) : alu_res_4t_lat);
+                                    carry_reg <= tmp_12t_lat[9:8];
+                                    wb_4t_en   = 1'b1;
+                                    wb_4t_mask = param_2[0];
+                                    wb_4t_addr = param_2[3:1];
+                                    wb_4t_data = param_1[0] ? neg_4t(tmp_12t_lat[7:0]) : tmp_12t_lat[7:0];
                                     if (param_2[0] && mask_4t_singleuse) am_buff_4t <= 8'h55;
                                 end
                                 4'b0101: begin // Add3
-                                    carry_reg <= alu_res_1t_lat;
-                                    write_any_reg_4t(1'b0, 1'b1, param_2[2:0], alu_res_4t_lat);
+                                    carry_reg <= tmp_12t_lat[9:8];
+                                    wb_4t_en   = 1'b1;
+                                    wb_4t_mask = 1'b0;
+                                    wb_4t_addr = param_2[2:0];
+                                    wb_4t_data = tmp_12t_lat[7:0];
                                 end
                                 4'b0110: begin // Trit Shift
-                                    write_any_reg_4t(1'b0, 1'b1, param_2[3:1], alu_res_4t_lat);
+                                    wb_4t_en   = 1'b1;
+                                    wb_4t_mask = 1'b0;
+                                    wb_4t_addr = param_2[3:1];
+                                    wb_4t_data = tmp_12t_lat[7:0];
                                     if (param_0[0] && mask_4t_singleuse) am_buff_4t <= 8'h55;
                                 end
                                 4'b1000, 4'b1001, 4'b1010: begin // Tritwise 1..3
-                                    write_any_reg_1t(param_2[0], 1'b1, param_2[3:1], alu_res_1t_lat);
+                                    wb_1t_en   = 1'b1;
+                                    wb_1t_mask = param_2[0];
+                                    wb_1t_addr = param_2[3:1];
+                                    wb_1t_data = tmp_12t_lat[9:8];
                                     if (param_2[0] && mask_1t_singleuse) am_buff_1t <= 2'b01;
                                 end
                                 default: ;
@@ -1293,7 +1267,58 @@ wire [1:0]  cmp_res = (cmp_a == cmp_b) ? 2'b10 : (cmp_a > cmp_b) ? 2'b01 : 2'b00
                 endcase
             end
 
-            execute_alias_write(do_housekeeping);
+
+            if (wb_12t_en) begin
+                wdata_12t = wb_12t_mask ? apply_mask_12t(wb_12t_data, am_buff_12t) : wb_12t_data;
+                case (wb_12t_addr)
+                    4'd0:  stack_pc <= wdata_12t;
+                    4'd1:  {sp0_trib2, sp0_trib1, sp0_trib0} <= wdata_12t;
+                    4'd2:  {sp1_trib2, sp1_trib1, sp1_trib0} <= wdata_12t;
+                    4'd3:  {spf_trib2, spf_flag7, spf_flag6, spf_flag5, spf_flag4,
+                                       spf_flag3, spf_flag2, spf_flag1, spf_flag0} <= wdata_12t;
+                    4'd4:  {mac_d, mac_b, mac_a} <= wdata_12t;
+                    4'd5:  begin
+                        pc_w_data   <= wdata_12t;
+                        pc_w_enable <= 1'b1;
+                    end
+                    4'd6:  gp_reg_6  <= wdata_12t;
+                    4'd7:  gp_reg_7  <= wdata_12t;
+                    4'd8:  gp_reg_8  <= wdata_12t;
+                    4'd9:  gp_reg_9  <= wdata_12t;
+                    4'd10: gp_reg_10 <= wdata_12t;
+                    4'd11: gp_reg_11 <= wdata_12t;
+                    4'd12: gp_reg_12 <= wdata_12t;
+                    4'd13: gp_reg_13 <= wdata_12t;
+                    4'd14: gp_reg_14 <= wdata_12t;
+                    default: ;
+                endcase
+            end
+            if (wb_4t_en) begin
+                wdata_4t = wb_4t_mask ? apply_mask_4t(wb_4t_data, am_buff_4t) : wb_4t_data;
+                case (wb_4t_addr)
+                    3'd0: sp0_trib0 <= wdata_4t;
+                    3'd1: sp0_trib1 <= wdata_4t;
+                    3'd2: sp0_trib2 <= wdata_4t;
+                    3'd3: sp1_trib0 <= wdata_4t;
+                    3'd4: sp1_trib1 <= wdata_4t;
+                    3'd5: sp1_trib2 <= wdata_4t;
+                    3'd6: {spf_flag3, spf_flag2, spf_flag1, spf_flag0} <= wdata_4t;
+                    3'd7: {spf_flag7, spf_flag6, spf_flag5, spf_flag4} <= wdata_4t;
+                endcase
+            end
+            if(wb_1t_en) begin
+                wdata_1t = wb_1t_mask ? apply_mask_1t(wb_1t_data,am_buff_1t) : wb_1t_data;
+                case (wb_1t_addr)
+                    3'd0: spf_flag0 <= wdata_1t;
+                    3'd1: spf_flag1 <= wdata_1t;
+                    3'd2: spf_flag2 <= wdata_1t;
+                    3'd3: spf_flag3 <= wdata_1t;
+                    3'd4: spf_flag4 <= wdata_1t;
+                    3'd5: spf_flag5 <= wdata_1t;
+                    3'd6: spf_flag6 <= wdata_1t;
+                    3'd7: spf_flag7 <= wdata_1t;
+                endcase
+            end
         end
     end
 

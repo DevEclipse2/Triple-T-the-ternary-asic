@@ -28,6 +28,7 @@ set core_ce_ffs [get_cells -quiet -hierarchical -filter "ref_name =~ *dff* && \
     full_name !~ *u_mux* && full_name !~ *core_ce* && full_name !~ *ce_cnt* && \
     full_name !~ *div_cnt* && full_name !~ *sys_rst_n* && \
     (full_name !~ *u_opi* || full_name =~ *u_opi*addr_reg*) \
+    full_name !~ *io_latch_data* && full_name !~ *q_latch_nibs* && \
 "]
 
 # Bridge/Wall 50 MHz control registers that hold steady across core_ce when feeding core_ce_ffs

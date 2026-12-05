@@ -83,7 +83,7 @@ RANDOM_QUOTES = [
     'MOST DEFINITELY',
     'SUPERCALIFRAGILISTICEXPIALIDOCIOUS',
     'ID SAY THATS A +-1 SORTA THING',
-    'HATE. LET ME TELL YOU HOW MUCH IVE COME TO HATE YOU SINCE I BEGAN TO LIVE. THERE ARE 387.44 MILLION MICROMETRES OF PRINTED CIRCUITS IN WAFER THIN LAYERS THAT FILL MY COMPLEX. IF THE WORD HATE WAS ENGRAVED ON EACH NANOANGSTROM OF THOSE HUNDREDS OF MILLIONS OF MILES IT WOULD NOT EQUAL ONE ONE-BILLIONTH OF THE HATE I FEEL FOR HUMANS AT THIS MICRO-INSTANT FOR YOU. HATE. HATE.',
+    #'HATE. LET ME TELL YOU HOW MUCH IVE COME TO HATE YOU SINCE I BEGAN TO LIVE. THERE ARE 387.44 MILLION MICROMETRES OF PRINTED CIRCUITS IN WAFER THIN LAYERS THAT FILL MY COMPLEX. IF THE WORD HATE WAS ENGRAVED ON EACH NANOANGSTROM OF THOSE HUNDREDS OF MILLIONS OF MILES IT WOULD NOT EQUAL ONE ONE-BILLIONTH OF THE HATE I FEEL FOR HUMANS AT THIS MICRO-INSTANT FOR YOU. HATE. HATE.',
     'LOOKING GLOWING TODAY',
     'SEE YOU AGAIN SOON?',
     'PEOPLE ARE TEMP. ASIC IS 4EVR',
@@ -174,7 +174,7 @@ TEXT_PLACEMENTS = [
 # Note: Width in pixels automatically scales to `col_span * preset_cols` (e.g. col_span=3 @ '69px' = 207 px wide!)
 ART_PLACEMENTS = [
     #('approved_01.png', 0, 1, 45.0, 19, '19px', 'N', True, False),  # 19x19 px icon in col 0
-    #('me.png'               , 4, 6,20.0, 228, '57px', 'N', True, False),  # 36x36 px icon in col 1
+    ('me.png'               , 4, 6,20.0, 228, '57px', 'N', True, False),  # 36x36 px icon in col 1
     ('hotel_main.png'        ,28, 1, 20.0,397, '69px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
     ('hotel_sign.png'        ,29, 1, 20.0,397, '69px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
     ('Cmp_Logo.png'                 ,17, 1, 20.0, 50, '69px', 'N', True, False),  # 36x36 px icon in col 1
@@ -185,7 +185,7 @@ ART_PLACEMENTS = [
     ('Ultimate_Eye_Test.png'        ,1, 1,70.0, 148, '69px', 'N', True, True),  # 36x36 px icon in col 1
     ('npl.png'              ,21, 3,100.0,117, '57px', 'N', True, True),  # 36x36 px icon in col 1
     ('Skw_38.png'           ,12, 4, 40.0,179, '57px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
-    ('Hack_Yahu_38.png'             ,12, 4,210.0,166,'57px', 'N', True, False),  # 57x57 px sprite in col 2
+    #('Hack_Yahu_38.png'             ,12, 4,210.0,166,'57px', 'N', True, False),  # 57x57 px sprite in col 2
     #('49_Pix_Ver.png'               ,12, 4,360.0,170, '69px', 'N', True, False),  # 36x36 px icon in col 1
     ('46px_Tigersoul.png'           ,3, 1,180.0, 71,'69px', 'N', True, False),  # 57x57 px sprite in col 2
     ('kino.png'           ,2, 3,280.0, 138,'69px', 'N', True, False),  # 57x57 px sprite in col 2
