@@ -1,0 +1,3 @@
+[submodule "src/main/collab"]
+	path = src/main/collab
+	url = https://github.com/opilitethesmartdev/opi-siliconpudx
