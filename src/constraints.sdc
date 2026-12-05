@@ -20,6 +20,12 @@ set brains_ffs [get_cells -quiet -hierarchical -filter "ref_name =~ *dff* && ( \
 
 set all_ffs [get_cells -quiet -hierarchical -filter "ref_name =~ *dff*"]
 
+# 2. Bridge instruction & valid registers driving brains decode / sideband muxes
+set bridge_cmd_src [get_cells -quiet -hierarchical -filter "ref_name =~ *dff* && ( \
+    full_name =~ *br_cmd* || full_name =~ *br_p0* || \
+    full_name =~ *br_p1* || full_name =~ *br_p2* \
+)"]
+
 puts "MCP DEBUG: brains_ffs=[llength $brains_ffs], bridge_cmd_src=[llength $bridge_cmd_src], bridge_wall_dst=[llength $bridge_wall_dst], all_ffs=[llength $all_ffs]"
 
 if {[llength $all_ffs] > 0 && [llength $bridge_wall_dst] > 0} {
@@ -27,11 +33,6 @@ if {[llength $all_ffs] > 0 && [llength $bridge_wall_dst] > 0} {
     set_multicycle_path 3 -hold  -from $all_ffs -to $bridge_wall_dst
 }
 
-# 2. Bridge instruction & valid registers driving brains decode / sideband muxes
-set bridge_cmd_src [get_cells -quiet -hierarchical -filter "ref_name =~ *dff* && ( \
-    full_name =~ *br_cmd* || full_name =~ *br_p0* || \
-    full_name =~ *br_p1* || full_name =~ *br_p2* \
-)"]
 
 # 3. Strictly core_ce-gated destination flip-flops in bridge & clock_addr_wall
 set bridge_wall_dst [get_cells -quiet -hierarchical -filter "ref_name =~ *dff* && ( \
