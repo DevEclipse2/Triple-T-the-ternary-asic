@@ -26,14 +26,6 @@ set bridge_cmd_src [get_cells -quiet -hierarchical -filter "ref_name =~ *dff* &&
     full_name =~ *br_p1* || full_name =~ *br_p2* \
 )"]
 
-puts "MCP DEBUG: brains_ffs=[llength $brains_ffs], bridge_cmd_src=[llength $bridge_cmd_src], bridge_wall_dst=[llength $bridge_wall_dst], all_ffs=[llength $all_ffs]"
-
-if {[llength $all_ffs] > 0 && [llength $bridge_wall_dst] > 0} {
-    set_multicycle_path 4 -setup -from $all_ffs -to $bridge_wall_dst
-    set_multicycle_path 3 -hold  -from $all_ffs -to $bridge_wall_dst
-}
-
-
 # 3. Strictly core_ce-gated destination flip-flops in bridge & clock_addr_wall
 set bridge_wall_dst [get_cells -quiet -hierarchical -filter "ref_name =~ *dff* && ( \
     full_name =~ *flash_jump_addr* || \
@@ -41,9 +33,18 @@ set bridge_wall_dst [get_cells -quiet -hierarchical -filter "ref_name =~ *dff* &
     full_name =~ *gpio_wr_bit* || \
     full_name =~ *sb_wr_12t_data* \
 )"]
-
 set wall_base_src [get_cells -quiet -hierarchical -filter "ref_name =~ *dff* && full_name =~ *psram_base_bin20*"]
 set sys_rst_ff    [get_cells -quiet -hierarchical -filter "ref_name =~ *dff* && full_name =~ *sys_rst_n*"]
+
+puts "MCP DEBUG: brains_ffs=[llength $brains_ffs], bridge_cmd_src=[llength $bridge_cmd_src], bridge_wall_dst=[llength $bridge_wall_dst], all_ffs=[llength $all_ffs]"
+
+if {[llength $all_ffs] > 0 && [llength $bridge_wall_dst] > 0} {
+    set_multicycle_path 4 -setup -from $all_ffs -to $bridge_wall_dst
+    set_multicycle_path 3 -hold  -from $all_ffs -to $bridge_wall_dst
+}
+
+set flash_jump_dst [get_cells -quiet -hierarchical -filter "ref_name =~ *dff* && full_name =~ *flash_jump_addr*"]
+
 
 puts "MCP DEBUG: brains_ffs=[llength $brains_ffs], bridge_cmd_src=[llength $bridge_cmd_src], bridge_wall_dst=[llength $bridge_wall_dst]"
 
@@ -80,7 +81,6 @@ if {[llength $wall_base_src] > 0 && [llength $bridge_wall_dst] > 0} {
 }
 
 # All sequential startpoints -> core_ce-gated flash_jump_addr (80 ns window)
-set flash_jump_dst [get_cells -quiet -hierarchical -filter "ref_name =~ *dff* && full_name =~ *flash_jump_addr*"]
 
 puts "MCP DEBUG: brains_ffs=[llength $brains_ffs], bridge_cmd_src=[llength $bridge_cmd_src], bridge_wall_dst=[llength $bridge_wall_dst], flash_jump_dst=[llength $flash_jump_dst]"
 
