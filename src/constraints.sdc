@@ -3,95 +3,54 @@ set_input_delay 2.0 -clock clk [get_ports {ui_in* uio_in* ena rst_n}]
 set_output_delay 2.0 -clock clk [all_outputs]
 set_false_path -from [get_ports rst_n]
 
-# 1. All brains flip-flops (matches both hierarchical and flattened names)
-set brains_ffs [get_cells -quiet -hierarchical -filter "ref_name =~ *dff* && ( \
-    full_name =~ *u_brains/* || \
-    full_name =~ *sp0_trib* || full_name =~ *sp1_trib* || \
-    full_name =~ *spf_flag* || full_name =~ *spf_trib2* || \
-    full_name =~ *mac_* || full_name =~ *carry_reg* || \
-    full_name =~ *gp_reg_* || full_name =~ *stack_pc* || \
-    full_name =~ *am_buff_* || full_name =~ *alias_* || full_name =~ *mask_* || \
-    full_name =~ *execute_stage* || full_name =~ *write_allow* || \
-    full_name =~ *tmp_12t_lat* || full_name =~ *alu_* || \
-    full_name =~ *tritwise_* || full_name =~ *tritshift_* || \
-    full_name =~ *program_counter* || full_name =~ *pc_* \
-)"]
-
-
-set all_ffs [get_cells -quiet -hierarchical -filter "ref_name =~ *dff*"]
-
-# 2. Bridge instruction & valid registers driving brains decode / sideband muxes
-set bridge_cmd_src [get_cells -quiet -hierarchical -filter "ref_name =~ *dff* && ( \
-    full_name =~ *br_cmd* || full_name =~ *br_p0* || \
-    full_name =~ *br_p1* || full_name =~ *br_p2* \
-)"]
-
-# 3. Strictly core_ce-gated destination flip-flops in bridge & clock_addr_wall
-set bridge_wall_dst [get_cells -quiet -hierarchical -filter "ref_name =~ *dff* && ( \
-    full_name =~ *flash_jump_addr* || \
-    full_name =~ *psram_base_bin20* || \
-    full_name =~ *gpio_wr_bit* || \
-    full_name =~ *sb_wr_12t_data* \
-)"]
-set wall_base_src [get_cells -quiet -hierarchical -filter "ref_name =~ *dff* && full_name =~ *psram_base_bin20*"]
-set sys_rst_ff    [get_cells -quiet -hierarchical -filter "ref_name =~ *dff* && full_name =~ *sys_rst_n*"]
-
-puts "MCP DEBUG: brains_ffs=[llength $brains_ffs], bridge_cmd_src=[llength $bridge_cmd_src], bridge_wall_dst=[llength $bridge_wall_dst], all_ffs=[llength $all_ffs]"
-
-if {[llength $all_ffs] > 0 && [llength $bridge_wall_dst] > 0} {
-    set_multicycle_path 4 -setup -from $all_ffs -to $bridge_wall_dst
-    set_multicycle_path 3 -hold  -from $all_ffs -to $bridge_wall_dst
-}
-
-set flash_jump_dst [get_cells -quiet -hierarchical -filter "ref_name =~ *dff* && full_name =~ *flash_jump_addr*"]
-
-
-puts "MCP DEBUG: brains_ffs=[llength $brains_ffs], bridge_cmd_src=[llength $bridge_cmd_src], bridge_wall_dst=[llength $bridge_wall_dst]"
-
+set sys_rst_ff [get_cells -quiet -hierarchical -filter "ref_name =~ *dff* && full_name =~ *sys_rst_n*"]
 if {[llength $sys_rst_ff] > 0} {
     set_false_path -from $sys_rst_ff
 }
 
-# Brains internal 12.5 MHz (4-cycle) paths
-if {[llength $brains_ffs] > 0} {
-    set_multicycle_path 4 -setup -from $brains_ffs -to $brains_ffs
-    set_multicycle_path 3 -hold  -from $brains_ffs -to $brains_ffs
+# 1. Split Brains flip-flops into clean, small banks (no giant OR chains)
+set brains_mac   [get_cells -quiet -hierarchical -filter "ref_name =~ *dff* && full_name =~ *mac_*"]
+set brains_regs  [get_cells -quiet -hierarchical -filter "ref_name =~ *dff* && (full_name =~ *gp_reg_* || full_name =~ *sp0_trib* || full_name =~ *sp1_trib* || full_name =~ *spf_* || full_name =~ *stack_pc* || full_name =~ *tmp_12t_lat*)"]
+set brains_logic [get_cells -quiet -hierarchical -filter "ref_name =~ *dff* && (full_name =~ *u_brains/* || full_name =~ *carry_reg* || full_name =~ *am_buff_* || full_name =~ *alias_* || full_name =~ *mask_* || full_name =~ *execute_stage* || full_name =~ *write_allow* || full_name =~ *program_counter*)"]
+
+# 2. Bridge command, bank, & sideband control registers driving Brains
+set bridge_cmd_src [get_cells -quiet -hierarchical -filter "ref_name =~ *dff* && (full_name =~ *br_cmd* || full_name =~ *br_p* || full_name =~ *alt_bank* || full_name =~ *sb_wr_* || full_name =~ *sb_pc_*)"]
+
+# 3. Address Wall ternary->binary conversion sources (psram_base_bin20 + flash base)
+set wall_base_src [get_cells -quiet -hierarchical -filter "ref_name =~ *dff* && (full_name =~ *u_wall/* || full_name =~ *psram_base_bin20* || full_name =~ *flash_base*)"]
+
+# 4. Strictly core_ce-gated destination flip-flops in Bridge, Wall, & OSPI
+set bridge_wall_dst [get_cells -quiet -hierarchical -filter "ref_name =~ *dff* && (full_name =~ *flash_jump_addr* || full_name =~ *psram_base_bin20* || full_name =~ *gpio_wr_bit* || full_name =~ *sb_wr_12t_data* || full_name =~ *u_opi*addr_reg*)"]
+
+puts "MCP DEBUG: mac=[llength $brains_mac], regs=[llength $brains_regs], logic=[llength $brains_logic], bridge_src=[llength $bridge_cmd_src], wall_src=[llength $wall_base_src], dst=[llength $bridge_wall_dst]"
+
+# --- Bank A: Dedicated MAC paths (any Brains or Bridge source -> MAC accumulators) ---
+set mac_src [concat $brains_mac $brains_regs $brains_logic $bridge_cmd_src]
+if {[llength $mac_src] > 0 && [llength $brains_mac] > 0} {
+    set_multicycle_path 4 -setup -from $mac_src -to $brains_mac
+    set_multicycle_path 3 -hold  -from $mac_src -to $brains_mac
 }
 
-# Bridge cmd/params/valid -> Brains (held steady across core_ce)
-if {[llength $bridge_cmd_src] > 0 && [llength $brains_ffs] > 0} {
-    set_multicycle_path 4 -setup -from $bridge_cmd_src -to $brains_ffs
-    set_multicycle_path 3 -hold  -from $bridge_cmd_src -to $brains_ffs
+# --- Bank B: Brains internal 12.5 MHz (4-cycle) non-MAC paths ---
+set brains_non_mac [concat $brains_regs $brains_logic]
+if {[llength $brains_non_mac] > 0} {
+    set_multicycle_path 4 -setup -from $brains_non_mac -to $brains_non_mac
+    set_multicycle_path 3 -hold  -from $brains_non_mac -to $brains_non_mac
+}
+if {[llength $brains_mac] > 0 && [llength $brains_non_mac] > 0} {
+    set_multicycle_path 4 -setup -from $brains_mac -to $brains_non_mac
+    set_multicycle_path 3 -hold  -from $brains_mac -to $brains_non_mac
 }
 
-# Brains & Bridge cmd/params -> strictly core_ce-gated Bridge/Wall endpoints
-if {[llength $brains_ffs] > 0 && [llength $bridge_wall_dst] > 0} {
-    set_multicycle_path 4 -setup -from $brains_ffs -to $bridge_wall_dst
-    set_multicycle_path 3 -hold  -from $brains_ffs -to $bridge_wall_dst
+# --- Bank C: Bridge cmd/valid/sideband -> Brains non-MAC registers ---
+if {[llength $bridge_cmd_src] > 0 && [llength $brains_non_mac] > 0} {
+    set_multicycle_path 4 -setup -from $bridge_cmd_src -to $brains_non_mac
+    set_multicycle_path 3 -hold  -from $bridge_cmd_src -to $brains_non_mac
 }
 
-if {[llength $bridge_cmd_src] > 0 && [llength $bridge_wall_dst] > 0} {
-    set_multicycle_path 4 -setup -from $bridge_cmd_src -to $bridge_wall_dst
-    set_multicycle_path 3 -hold  -from $bridge_cmd_src -to $bridge_wall_dst
-}
-
-if {[llength $wall_base_src] > 0 && [llength $bridge_wall_dst] > 0} {
-    set_multicycle_path 4 -setup -from $wall_base_src -to $bridge_wall_dst
-    set_multicycle_path 3 -hold  -from $wall_base_src -to $bridge_wall_dst
-}
-
-# All sequential startpoints -> core_ce-gated flash_jump_addr (80 ns window)
-
-puts "MCP DEBUG: brains_ffs=[llength $brains_ffs], bridge_cmd_src=[llength $bridge_cmd_src], bridge_wall_dst=[llength $bridge_wall_dst], flash_jump_dst=[llength $flash_jump_dst]"
-
-if {[llength $all_ffs] > 0 && [llength $flash_jump_dst] > 0} {
-    set_multicycle_path 4 -setup -from $all_ffs -to $flash_jump_dst
-    set_multicycle_path 3 -hold  -from $all_ffs -to $flash_jump_dst
-}
-
-puts "MCP DEBUG: brains_ffs=[llength $brains_ffs], bridge_cmd_src=[llength $bridge_cmd_src], bridge_wall_dst=[llength $bridge_wall_dst], all_ffs=[llength $all_ffs]"
-
-if {[llength $all_ffs] > 0 && [llength $bridge_wall_dst] > 0} {
-    set_multicycle_path 4 -setup -from $all_ffs -to $bridge_wall_dst
-    set_multicycle_path 3 -hold  -from $all_ffs -to $bridge_wall_dst
+# --- Bank D: Brains + Bridge + Wall -> core_ce-gated Bridge/Wall/OSPI endpoints ---
+set dst_src [concat $brains_mac $brains_regs $brains_logic $bridge_cmd_src $wall_base_src]
+if {[llength $dst_src] > 0 && [llength $bridge_wall_dst] > 0} {
+    set_multicycle_path 4 -setup -from $dst_src -to $bridge_wall_dst
+    set_multicycle_path 3 -hold  -from $dst_src -to $bridge_wall_dst
 }
