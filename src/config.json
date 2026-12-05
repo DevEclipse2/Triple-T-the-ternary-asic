@@ -13,7 +13,7 @@
 
   "//": "PL_TARGET_DENSITY_PCT - You can increase this if Global Placement fails with error GPL-0302.",
   "//": "Users have reported that values up to 80 worked well for them.",
-  "PL_TARGET_DENSITY_PCT": 50,
+  "PL_TARGET_DENSITY_PCT": 60,
 
   "//": "CLOCK_PERIOD - Increase this in case you are getting setup time violations.",
   "//": "The value is in nanoseconds, so 20ns == 50MHz.",
@@ -73,9 +73,9 @@
   "MAGIC_WRITE_LEF_PINONLY": 1,
 
   "//": "own testing",
-  "SYNTH_STRATEGY": "AREA 2",
+  "SYNTH_STRATEGY": "AREA 3",
   "SYNTH_MAX_FANOUT": 16,
-  "SYNTH_CLOCK_GATING": false,
+  "SYNTH_CLOCK_GATING": true,
   "PL_TIME_DRIVEN": true,
   "PL_ROUTABILITY_DRIVEN": true,
   
@@ -89,8 +89,6 @@
 "SYNTH_AUTONAME": true,
 "GRT_ADJUSTMENT": 0.05,
 "GRT_OVERFLOW_ITERS": 50,
-"GPL_CELL_PADDING": 2,
-"DPL_CELL_PADDING": 2,
 "RUN_POST_GRT_DESIGN_REPAIR": true,
 "RUN_POST_GRT_RESIZER_TIMING": true,
 "RSZ_DONT_USE_CELLS": [
