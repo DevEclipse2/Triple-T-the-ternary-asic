@@ -9,7 +9,7 @@ if {[llength $sys_rst_ff] > 0} {
 }
 
 # 1. All u_brains flip-flops preserved by keep_hierarchy
-set brains_ffs [get_cells -quiet -hierarchical -filter "ref_name =~ *dff* && full_name =~ *u_brains/*"]
+set brains_ffs [get_cells -quiet -hierarchical -filter "ref_name =~ *dff* && full_name =~ *u_brains*"]
 
 # 2. Bridge control & sideband registers driving Brains
 set bridge_ctrl [get_cells -quiet -hierarchical -filter "ref_name =~ *dff* && ( \
