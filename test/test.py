@@ -98,7 +98,7 @@ async def init_pif(dut):
     # Clear unreset registers so GLS never sees X-propagation
     await pif_send_cmd(dut, 0b0000, 0b0001)  # MAC flush
     await pif_send_cmd(dut, 0b0000, 0b0010)  # Clear carry
-    await pif_send_cmd(dut, 0b0000, 0b0011)  # Reset masks & aliases
+    await pif_send_cmd(dut, 0b0000, 0b0011)  # Reset masks
     await pif_send_cmd(dut, 0b0000, 0b0111)  # Clear sp0, sp1
     await pif_send_cmd(dut, 0b0000, 0b1000)  # Clear gp6..gp8
     await load_reg12(dut, 3, Z12)            # Clear spf
@@ -107,7 +107,7 @@ async def init_pif(dut):
 
 
 # =============================================================================
-# 1. Registers, Copies, Moves, Swaps, Imm Loads, Slice Transfers, Write Enable
+# 1. Registers, Copies, Moves, Direct Swaps, Imm Loads, Slices, Write Enable
 # =============================================================================
 @cocotb.test()
 async def test_01_regs_moves_swaps_and_slices(dut):
@@ -119,12 +119,11 @@ async def test_01_regs_moves_swaps_and_slices(dut):
     a, b = await dump_regs12(dut, 6, 7)
     assert (a, b) == (0x55AA01, 0x55AA01), f"12t copy failed: {hex(a)}, {hex(b)}"
 
-    # 2-param 0101 (12t swap via alias) + 0-param 1010 (explicit alias flush)
+    # 2-param 0101 (direct 3-stage 12t swap, no alias flush needed)
     await load_reg12(dut, 8, 0x0155AA)
     await pif_send_cmd(dut, 0b0010, 0b0101, 6, 8)
     a, b = await dump_regs12(dut, 6, 8)
     assert (a, b) == (0x0155AA, 0x55AA01), f"12t swap failed: {hex(a)}, {hex(b)}"
-    await pif_send_cmd(dut, 0b0000, 0b1010)  # Flush alias
 
     # 3-param 1011 (4t Imm Load into sp0_trib0 = addr 0)
     await pif_send_cmd(dut, 0b1011, 0x5, 0xA, (0 << 1) | 0)
@@ -155,39 +154,37 @@ async def test_01_regs_moves_swaps_and_slices(dut):
 
     # 3-param 1100 (Slice transfers: 12t<->4t extract/insert, 4t<->1t extract/insert)
     await load_reg12(dut, 10, 0x112233)
-    # Extract trib1 (0x22) from gp10 -> sp1_trib1 (addr 4): p1={4,0}, p2={slice=1, mask=0, dir=0}
-    await pif_send_cmd(dut, 0b1100, 10, (4 << 1) | 0, (1 << 2) | 0b00)
-    # Insert sp1_trib1 (0x22) into gp11 trib2: p1={4,0}, p2={slice=2, mask=0, dir=1}
-    await pif_send_cmd(dut, 0b1100, 11, (4 << 1) | 0, (2 << 2) | 0b01)
+    await pif_send_cmd(dut, 0b1100, 10, (4 << 1) | 0, (1 << 2) | 0b00)        # Extract trib1 -> sp1_trib1
+    await pif_send_cmd(dut, 0b1100, 11, (4 << 1) | 0, (2 << 2) | 0b01)        # Insert sp1_trib1 -> gp11 trib2
     gp11, _ = await dump_regs12(dut, 11, 15)
     assert ((gp11 >> 16) & 0xFF) == 0x22, f"12t<->4t slice failed: {hex(gp11)}"
 
     # 0-param 0101 (Disable write) & 0110 (Enable write)
     await pif_send_cmd(dut, 0b0000, 0b0101)
-    await pif_send_cmd(dut, 0b0010, 0b1101, (T_NEG << 2) | 0b00, 9)  # Should be ignored
+    await pif_send_cmd(dut, 0b0010, 0b1101, (T_NEG << 2) | 0b00, 9)           # Should be ignored
     await pif_send_cmd(dut, 0b0000, 0b0110)
     gp9, _ = await dump_regs12(dut, 9, 15)
     assert gp9 == 0x555555, f"write_allow disable failed: {hex(gp9)}"
 
     # 1-param 0011 (Clear 4t scratchpad)
-    await pif_send_cmd(dut, 0b0001, 0b0011, (2 << 1) | 0)  # Clear sp0_trib2 -> 0xAA
+    await pif_send_cmd(dut, 0b0001, 0b0011, (2 << 1) | 0)                     # Clear sp0_trib2 -> 0xAA
     sp0, _ = await dump_regs12(dut, 1, 15)
     assert ((sp0 >> 16) & 0xFF) == 0xAA, f"Clear 4t scratch failed: {hex(sp0)}"
 
 
 # =============================================================================
-# 2. Masks (Single-Use vs Persistent) & Generate Mask
+# 2. Masks (Single-Use vs Persistent), Generate Mask & Masked Swaps
 # =============================================================================
 @cocotb.test()
-async def test_02_masks_and_aliases(dut):
+async def test_02_masks_and_masked_swaps(dut):
     await init_pif(dut)
 
-    # Load all -1 (0x000000) into gp6 as a 12t single-use mask (inverts all trits)
-    await load_reg12(dut, 6, 0x000000)
+    # Single-use 12t mask (1-param 0101)
+    await load_reg12(dut, 6, 0x000000)  # All -1 (invert)
     await load_reg12(dut, 7, 0x555555)  # All +1
-    await pif_send_cmd(dut, 0b0001, 0b0101, 6, 0)         # Single-use 12t mask
-    await pif_send_cmd(dut, 0b0010, 0b0010, 7, 8)         # Masked 12t copy -> gp8 = 0x000000
-    await pif_send_cmd(dut, 0b0010, 0b0010, 7, 9)         # Mask reset -> gp9 = 0x555555
+    await pif_send_cmd(dut, 0b0001, 0b0101, 6, 0)
+    await pif_send_cmd(dut, 0b0010, 0b0010, 7, 8)  # Masked -> 0x000000
+    await pif_send_cmd(dut, 0b0010, 0b0010, 7, 9)  # Mask reset -> 0x555555
     gp8, gp9 = await dump_regs12(dut, 8, 9)
     assert gp8 == 0x000000 and gp9 == 0x555555, f"Single-use 12t mask failed: {hex(gp8)}, {hex(gp9)}"
 
@@ -204,18 +201,28 @@ async def test_02_masks_and_aliases(dut):
     gp10, _ = await dump_regs12(dut, 10, 15)
     assert gp10 == 0x5555AA, f"Generate mask failed: {hex(gp10)}"
 
-    # 1-param 0111 (4t mask) & 1-param 1000 (1t mask)
+    # 1-param 0111 (4t mask) + Masked 4t Swap (0010:0110)
     await pif_send_cmd(dut, 0b1011, 0x0, 0x0, (0 << 1))       # sp0_trib0 = 0x00 (invert)
     await pif_send_cmd(dut, 0b0001, 0b0111, (0 << 1) | 0)     # Load single-use 4t mask
-    await pif_send_cmd(dut, 0b1011, 0x5, 0x5, (1 << 1) | 1)   # Masked 4t imm -> sp0_trib1 = 0x00
-    sp0, _ = await dump_regs12(dut, 1, 15)
-    assert ((sp0 >> 8) & 0xFF) == 0x00, f"4t mask failed: {hex(sp0)}"
+    await pif_send_cmd(dut, 0b1011, 0x5, 0x5, (1 << 1) | 0)   # sp0_trib1 = 0x55 (+1,+1,+1,+1)
+    await pif_send_cmd(dut, 0b1011, 0xA, 0xA, (2 << 1) | 0)   # sp0_trib2 = 0xAA (0,0,0,0)
+    # Swap trib1 <-> trib2 with mask enabled on trib2 write (p2[0]=1) -> trib2 gets inverted 0x55 = 0x00
+    await pif_send_cmd(dut, 0b0010, 0b0110, (1 << 1) | 0, (2 << 1) | 1)
+    # Verify single-use 4t mask auto-cleared: masked imm write of 0x55 should stay 0x55
+    await pif_send_cmd(dut, 0b1011, 0x5, 0x5, (3 << 1) | 1)
+    sp0, sp1 = await dump_regs12(dut, 1, 2)
+    assert ((sp0 >> 8) & 0xFFFF) == 0x00AA, f"Masked 4t swap failed: sp0={hex(sp0)}"
+    assert (sp1 & 0xFF) == 0x55, f"4t single-use mask did not clear: sp1={hex(sp1)}"
 
-    await pif_send_cmd(dut, 0b0010, 0b0001, (T_NEG << 2), (0 << 1))  # flag0 = -1
-    await pif_send_cmd(dut, 0b0001, 0b1000, (0 << 1) | 0)            # Load single-use 1t mask
-    await pif_send_cmd(dut, 0b0010, 0b0001, (T_POS << 2), (1 << 1) | 1)  # Masked 1t imm -> flag1 = -1
+    # 1-param 1000 (1t mask) + Masked 1t Swap (0010:0111)
+    await pif_send_cmd(dut, 0b0010, 0b0001, (T_NEG << 2), (0 << 1))      # flag0 = -1 (invert)
+    await pif_send_cmd(dut, 0b0001, 0b1000, (0 << 1) | 0)                # Load single-use 1t mask
+    await pif_send_cmd(dut, 0b0010, 0b0001, (T_POS << 2), (1 << 1) | 0)  # flag1 = +1
+    await pif_send_cmd(dut, 0b0010, 0b0001, (T_ZRO << 2), (2 << 1) | 0)  # flag2 = 0
+    # Swap flag1 <-> flag2 with mask on flag2 write (p2[0]=1) -> flag2 gets inverted +1 = -1
+    await pif_send_cmd(dut, 0b0010, 0b0111, (1 << 1) | 0, (2 << 1) | 1)
     spf, _ = await dump_regs12(dut, 3, 15)
-    assert ((spf >> 2) & 0x3) == T_NEG, f"1t mask failed: {hex(spf)}"
+    assert ((spf >> 2) & 0x3) == T_ZRO and ((spf >> 4) & 0x3) == T_NEG, f"Masked 1t swap failed: {hex(spf)}"
 
 
 # =============================================================================
@@ -225,7 +232,6 @@ async def test_02_masks_and_aliases(dut):
 async def test_03_alu_add_sub_add3_shift_tritwise(dut):
     await init_pif(dut)
 
-    # Load sp0_trib0 = +1 (000+), sp0_trib1 = +1 (000+), sp0_trib2 = +1 (000+)
     t_one = pack_trits([1, 0, 0, 0])
     t_two = pack_trits([-1, 1, 0, 0])   # 3 - 1 = +2
     t_thr = pack_trits([0, 1, 0, 0])    # +3
@@ -234,16 +240,14 @@ async def test_03_alu_add_sub_add3_shift_tritwise(dut):
     await pif_send_cmd(dut, 0b1011, (t_one >> 4) & 0xF, t_one & 0xF, (1 << 1))
     await pif_send_cmd(dut, 0b1011, (t_one >> 4) & 0xF, t_one & 0xF, (2 << 1))
 
-    # 3-param 0011 (Add: sp0_trib0 + sp0_trib1 -> sp1_trib0 = +2)
+    # 3-param 0011 (Add & Sub)
     await pif_send_cmd(dut, 0b0011, (0 << 1) | 0, (1 << 1) | 0, (3 << 1) | 0)
-    # 3-param 0011 (Sub: sp1_trib0 - sp0_trib0 -> sp1_trib1 = +1; p0[0]=1 negates B)
     await pif_send_cmd(dut, 0b0011, (3 << 1) | 1, (0 << 1) | 0, (4 << 1) | 0)
     sp1, _ = await dump_regs12(dut, 2, 15)
     assert (sp1 & 0xFF) == t_two, f"4t Add failed: got {hex(sp1 & 0xFF)}, exp {hex(t_two)}"
     assert ((sp1 >> 8) & 0xFF) == t_one, f"4t Sub failed: got {hex((sp1 >> 8) & 0xFF)}"
 
     # 3-param 0101 (Add3: 0 + 1 + 2 -> 5 = +3)
-    # Packed: aaab bbcc cddd -> a=0, b=1, c=2, d=5
     p0 = (0 << 1) | ((1 >> 2) & 1)
     p1 = ((1 & 3) << 2) | ((2 >> 1) & 3)
     p2 = ((2 & 1) << 3) | 5
@@ -252,12 +256,12 @@ async def test_03_alu_add_sub_add3_shift_tritwise(dut):
     assert ((sp1 >> 16) & 0xFF) == t_thr, f"4t Add3 failed: got {hex((sp1 >> 16) & 0xFF)}"
 
     # 3-param 0110 (4t Trit Shift: shift sp0_trib0 (+1) left by 1 -> +3)
-    await pif_send_cmd(dut, 0b0010, 0b0001, (T_NEG << 2), (0 << 1))  # flag0 = -1 (shift amt = 1)
-    await pif_send_cmd(dut, 0b0110, (0 << 1) | 0, (0 << 1) | 0, (3 << 1) | 1)  # p2[0]=1 -> left
+    await pif_send_cmd(dut, 0b0010, 0b0001, (T_NEG << 2), (0 << 1))
+    await pif_send_cmd(dut, 0b0110, (0 << 1) | 0, (0 << 1) | 0, (3 << 1) | 1)
     sp1, _ = await dump_regs12(dut, 2, 15)
     assert (sp1 & 0xFF) == t_thr, f"4t Trit Shift failed: got {hex(sp1 & 0xFF)}"
 
-    # 3-param 1000, 1001, 1010 (1t Tritwise 1..3: smoke-check valid non-X output)
+    # 3-param 1000, 1001, 1010 (1t Tritwise 1..3)
     for op in (0b1000, 0b1001, 0b1010):
         await pif_send_cmd(dut, op, (0 << 1) | 0, (1 << 1) | 0, (2 << 1) | 0)
     spf, _ = await dump_regs12(dut, 3, 15)
@@ -278,53 +282,46 @@ async def test_04_mac_pipeline(dut):
     await pif_send_cmd(dut, 0b1011, (t_two >> 4) & 0xF, t_two & 0xF, (0 << 1))
     await pif_send_cmd(dut, 0b1011, (t_thr >> 4) & 0xF, t_thr & 0xF, (1 << 1))
 
-    # 2-param 1111 (MAC seed: p1[3]=1 -> mac_a, mac_b = 2 * 3 = 6)
-    await pif_send_cmd(dut, 0b0010, 0b1111, 0b1000 | 0, 1)
-    # 1-param 0001 (MAC read: mac_a -> 4t reg 3 = sp1_trib0)
-    await pif_send_cmd(dut, 0b0001, 0b0001, (0 << 2) | 0b00)
+    await pif_send_cmd(dut, 0b0010, 0b1111, 0b1000 | 0, 1)         # MAC seed
+    await pif_send_cmd(dut, 0b0001, 0b0001, (0 << 2) | 0b00)       # MAC read -> sp1_trib0
     sp1, mac_reg = await dump_regs12(dut, 2, 4)
     assert (sp1 & 0xFF) == t_six, f"MAC seed/read failed: sp1={hex(sp1)}, mac={hex(mac_reg)}"
 
-    # 2-param 1111 (MAC mul: p1[3]=0 -> mac_c, mac_d = 2 * 3 = 6)
-    await pif_send_cmd(dut, 0b0010, 0b1111, 0b0000 | 0, 1)
-    # 0-param 1101 (MAC B <= B + C, clear C)
-    await pif_send_cmd(dut, 0b0000, 0b1101)
-    # 3-param 0100 (MAC pump + commit -> sp1_trib1)
-    await pif_send_cmd(dut, 0b0100, (0 << 1), (1 << 1), (4 << 1))
-    # 1-param 0010 (MAC pump -> overflow dest sp1_trib2)
-    await pif_send_cmd(dut, 0b0001, 0b0010, (5 << 1))
-    # 0-param 1100 (MAC pump no dest) & 0-param 0001 (MAC flush)
-    await pif_send_cmd(dut, 0b0000, 0b1100)
-    await pif_send_cmd(dut, 0b0000, 0b0001)
+    await pif_send_cmd(dut, 0b0010, 0b1111, 0b0000 | 0, 1)         # MAC mul
+    await pif_send_cmd(dut, 0b0000, 0b1101)                        # MAC B <= B + C
+    await pif_send_cmd(dut, 0b0100, (0 << 1), (1 << 1), (4 << 1))  # MAC pump + commit
+    await pif_send_cmd(dut, 0b0001, 0b0010, (5 << 1))              # MAC pump -> overflow dest
+    await pif_send_cmd(dut, 0b0000, 0b1100)                        # MAC pump no dest
+    await pif_send_cmd(dut, 0b0000, 0b0001)                        # MAC flush
     _, mac_reg = await dump_regs12(dut, 15, 4)
     assert mac_reg == Z12, f"MAC flush failed: {hex(mac_reg)}"
 
 
 # =============================================================================
-# 5. CMP12 (Non-Bank 2-param 1110) & Alt-Bank Float Ops
+# 5. CMP12 (Non-Bank 2-param 1110) & Alt-Bank Float Ops (Mask-Safe)
 # =============================================================================
 @cocotb.test()
 async def test_05_cmp12_and_alt_bank_float_ops(dut):
     await init_pif(dut)
 
     # --- CMP12 (2-param 1110 -> spf_flag0) ---
-    await load_reg12(dut, 6, 0x555555)  # Max positive
-    await load_reg12(dut, 7, 0xAAAAAA)  # Zero
-    await load_reg12(dut, 8, 0x000000)  # Max negative
+    await load_reg12(dut, 6, 0x555555)
+    await load_reg12(dut, 7, 0xAAAAAA)
+    await load_reg12(dut, 8, 0x000000)
 
-    await pif_send_cmd(dut, 0b0010, 0b1110, 6, 7)  # + > 0 -> +1 (01)
+    await pif_send_cmd(dut, 0b0010, 0b1110, 6, 7)  # + > 0 -> +1
     spf, _ = await dump_regs12(dut, 3, 15)
     assert (spf & 0x3) == T_POS, f"CMP12 (> ) failed: {spf & 0x3}"
 
-    await pif_send_cmd(dut, 0b0010, 0b1110, 8, 7)  # - < 0 -> -1 (00)
+    await pif_send_cmd(dut, 0b0010, 0b1110, 8, 7)  # - < 0 -> -1
     spf, _ = await dump_regs12(dut, 3, 15)
     assert (spf & 0x3) == T_NEG, f"CMP12 (< ) failed: {spf & 0x3}"
 
-    await pif_send_cmd(dut, 0b0010, 0b1110, 7, 7)  # 0 == 0 -> 0 (10)
+    await pif_send_cmd(dut, 0b0010, 0b1110, 7, 7)  # 0 == 0 -> 0
     spf, _ = await dump_regs12(dut, 3, 15)
     assert (spf & 0x3) == T_ZRO, f"CMP12 (==) failed: {spf & 0x3}"
 
-    # --- Alt-Bank 1-param 0100: 12-Trit Endian Flip ---
+    # --- Alt-Bank 1-param 0100: 12-Trit Endian Flip (single-cycle, mask-safe) ---
     orig = pack_trits([1, 0, -1, 0, 0, 0, 0, 0, 0, 0, 0, -1])
     rev  = pack_trits([-1, 0, 0, 0, 0, 0, 0, 0, 0, -1, 0, 1])
     await load_reg12(dut, 6, orig)
@@ -343,5 +340,22 @@ async def test_05_cmp12_and_alt_bank_float_ops(dut):
     assert gp10 == exp_sh, f"Barrel shift failed: got {hex(gp10)}, exp {hex(exp_sh)}"
 
     # --- Alt-Bank 2-param 1000: Mantissa Align (12t mode: p2[0]=0, 4t mode: p2[0]=1) ---
+    # Load persistent 4t invert mask first to verify Mantissa Align no longer clobbers am_buff_4t
+    await pif_send_cmd(dut, 0b1011, 0x0, 0x0, (0 << 1))
+    await pif_send_cmd(dut, 0b0001, 0b0111, (0 << 1) | 1)  # Persistent 4t invert mask
+
+    # 12t mode: first non-zero at trit 1 -> LUT output 8'b00_10_10_01 = 0x29 -> sp1_trib0 (addr 3)
     await load_reg12(dut, 11, pack_trits([0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]))
-    await pif_send_alt_cmd(dut, 0b0010, 0b1000, 11, (3 << 1) | 0)  # 1
+    await pif_send_alt_cmd(dut, 0b0010, 0b1000, 11, (3 << 1) | 0)
+    sp1, _ = await dump_regs12(dut, 2, 15)
+    assert (sp1 & 0xFF) == 0x29, f"Mantissa align (12t) failed: got {hex(sp1 & 0xFF)}, exp 0x29"
+
+    # Confirm persistent 4t mask is still intact (0x55 masked -> 0x00)
+    await pif_send_cmd(dut, 0b1011, 0x5, 0x5, (4 << 1) | 1)
+    sp1, _ = await dump_regs12(dut, 2, 15)
+    assert ((sp1 >> 8) & 0xFF) == 0x00, f"Mantissa align clobbered am_buff_4t: sp1={hex(sp1)}"
+
+    # 4t mode (p2[0]=1): sp1_trib0 = 0x29 (trit 1 = 0 -> bit 3 = 1 -> writes -1 to flag 4)
+    await pif_send_alt_cmd(dut, 0b0010, 0b1000, (3 << 1) | 0, (4 << 1) | 1)
+    spf, _ = await dump_regs12(dut, 3, 15)
+    assert ((spf >> 8) & 0x3) == T_NEG, f"Mantissa align (4t) failed: got {(spf >> 8) & 0x3}"
