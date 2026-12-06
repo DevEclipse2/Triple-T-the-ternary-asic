@@ -71,7 +71,7 @@
   "MAGIC_DEF_LABELS": 0,
 
   "//": "Only export pin area in LEF (without any connected nets)",
-  "MAGIC_WRITE_LEF_PINONLY": 1,
+  "MAGIC_WRITE_LEF_PINONLY": false,
 
   "//": "own testing",
   "SYNTH_STRATEGY": "AREA 3",
@@ -100,8 +100,6 @@
 "DESIGN_REPAIR_MAX_SLEW_PCT": 20,
 "DESIGN_REPAIR_MAX_CAP_PCT": 20,
 "DESIGN_REPAIR_MAX_WIRE_LENGTH": 800,
-"VDD_NETS": ["VPWR"],
-"GND_NETS": ["VGND"],
   "PNR_SDC_FILE": "dir::constraints.sdc",
   "SIGNOFF_SDC_FILE": "dir::constraints.sdc",
   "PL_MACRO_HALO": "0.0 0.0",
