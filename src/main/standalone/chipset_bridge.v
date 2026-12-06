@@ -498,7 +498,7 @@ module chipset_bridge (
                             end else if (br_cmd == 4'b0001) begin
                                 case (br_p0)
                                     4'b0100: begin intake_src <= br_p1[2:0]; stg_lo_pending <= 1'b0; sub_st <= 2'd0; bstate <= B_FETCH_WORD; end
-                                    4'b1001: begin imm_target <= 2'd0; sub_st <= 2'd0; bstate <= B_FETCH_IMM; end
+                                    4'b1001: begin imm_target <= 2'd0; sub_st <= 2'd0; bstate <= B_FETCH_IMM; pif_byte_cnt <= 3'd0; end
                                     4'b1010: if (core_ce) begin // SPI 0 stream from 12t reg[p1]
                                         flash_jump_req <= 1'b1;
                                         bstate         <= B_FETCH_WORD;
@@ -545,8 +545,8 @@ module chipset_bridge (
                                         case (br_p1)
                                             4'b0000: if (core_ce) begin q0_latch_en <= 1'b1; io_latch_data <= {t12_to_b12(sb_rd_12t_data_a), 4'd0}; q_latch_nibs <= 3'd3; bstate <= B_FETCH_WORD; end
                                             4'b0001: if (core_ce) begin q1_latch_en <= 1'b1; io_latch_data <= {t12_to_b12(sb_rd_12t_data_a), 4'd0}; q_latch_nibs <= 3'd3; bstate <= B_FETCH_WORD; end
-                                            4'b0010: begin imm_target <= 2'd1; sub_st <= 2'd0; bstate <= B_FETCH_IMM; end
-                                            4'b0011: begin imm_target <= 2'd2; sub_st <= 2'd0; bstate <= B_FETCH_IMM; end
+                                            4'b0010: begin imm_target <= 2'd1; sub_st <= 2'd0; bstate <= B_FETCH_IMM; pif_byte_cnt <= 3'd0; end
+                                            4'b0011: begin imm_target <= 2'd2; sub_st <= 2'd0; bstate <= B_FETCH_IMM; pif_byte_cnt <= 3'd0; end
                                             4'b0100: begin q0_latch_en <= 1'b1; io_latch_data <= {br_p2, 12'd0}; q_latch_nibs <= 3'd1; bstate <= B_FETCH_WORD; end
                                             4'b0101: begin q1_latch_en <= 1'b1; io_latch_data <= {br_p2, 12'd0}; q_latch_nibs <= 3'd1; bstate <= B_FETCH_WORD; end
                                             4'b0110: if (core_ce) begin s1_latch_en <= 1'b1; io_latch_data <= {t4_to_b4(sb_rd_4t_data), 12'd0}; s1_latch_16b <= 1'b0; bstate <= B_FETCH_WORD; end
