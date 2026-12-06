@@ -3,7 +3,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 INFO = ROOT / "src/main/collab/info.yaml"
-SRC = ROOT # /  "src"
+SRC = ROOT / "src/main/collab/"# /  "src"
 GENERATED = ROOT / "src/generated.vhdl"
 
 with INFO.open("r", encoding="utf-8") as f:
