@@ -53,6 +53,7 @@
   "//": "Absolute die size",
   "FP_SIZING": "absolute",
 
+  "VERILOG_POWER_DEFINE": "USE_POWER_PINS",
   "GRT_ALLOW_CONGESTION": 1,
 
   "FP_IO_HLENGTH": 2,
@@ -99,6 +100,8 @@
 "DESIGN_REPAIR_MAX_SLEW_PCT": 20,
 "DESIGN_REPAIR_MAX_CAP_PCT": 20,
 "DESIGN_REPAIR_MAX_WIRE_LENGTH": 800,
+"VDD_NETS": ["VPWR"],
+"GND_NETS": ["VGND"],
   "PNR_SDC_FILE": "dir::constraints.sdc",
   "SIGNOFF_SDC_FILE": "dir::constraints.sdc",
   "PL_MACRO_HALO": "0.0 0.0",
