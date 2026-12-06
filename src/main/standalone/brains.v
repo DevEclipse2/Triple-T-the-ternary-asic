@@ -693,11 +693,12 @@ endfunction
                                     if(write_allow) begin
                                         if (param_1[1:0] == 2'b10)
                                             carry_reg <= param_2[0] ? apply_mask_1t(param_1[3:2], am_buff_1t) : param_1[3:2];
-                                        else
+                                        else begin
                                             wb_1t_en   = 1'b1;
                                             wb_1t_mask = param_1[0];
                                             wb_1t_addr = param_2[3:1];
                                             wb_1t_data = param_1[3:2];
+                                        end
                                         if (param_2[0] && mask_1t_singleuse) am_buff_1t <= 2'b01;
                                     end
                                     cmd_done <= 1'b1;
@@ -947,7 +948,7 @@ endfunction
                             alu_t4_a      <= param_0[0] ? masked_rd_4t_a : shared_rd_4t_a;
                             alu_t1_a      <= param_1[0] ? {1'b0, param_2[0]} : 2'b10;
                             tritshift_tritwise_command <= {
-                                ~param_2[0],
+                                param_2[0],
                                 shared_rd_1t_a[1] ? 2'd2 : (shared_rd_1t_a[0] ? 2'd3 : 2'd1)
                             };
                             execute_stage <= 2'b01;
