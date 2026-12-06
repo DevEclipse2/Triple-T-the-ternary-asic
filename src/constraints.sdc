@@ -5,19 +5,18 @@ set_false_path -from [get_ports rst_n]
 
 set all_ffs [get_cells -quiet -hierarchical -filter "ref_name =~ *dff*"]
 
-set fast_pats {
-    *bstate* *sub_st* *stg_* *staging_buf* *intake_src* *wait_sel*
-    *pif_* *ref_cnt* *tmp_24* *imm_target* *rx_to_stg* *opi_rd_to_reg*
-    *opi_rdy_sticky* *opi_req* *opi_rw* *opi_short_2b* *opi_wdata* *opi_clr_rdy*
-    *br_cmd_valid* *mode_set_* *gpio_op_en* *gpio_is_set* *gpio_pin_idx* *latch_psram_base*
-    *sb_wr_12t_en* *sb_wr_12t_addr* *sb_wr_1t_en* *sb_wr_1t_addr* *sb_wr_1t_data*
-    *sb_pc_* *flash_jump_req* *flash_byte_req* *q0_* *q1_* *s1_*
-    *u_spi0* *u_qspi* *u_spi1* *u_mux* *core_ce* *ce_cnt* *div_cnt* *sys_rst_n*
-    *u_opi* *io_latch_data* *q_latch_nibs*
+# Explicit whitelist of 12.5 MHz (core_ce) registers
+set core_ce_pats {
+    *u_brains*
+    *psram_base_bin20*
+    *u_opi*addr_reg*
 }
 
+# 50 MHz bridge registers that hold steady across core_ce when feeding u_brains / u_wall
 set steady_pats {
-    *br_cmd* *br_p* *alt_bank* *sb_wr_* *sb_pc_* *u_wall* *u_spi0*
+    *u_bridge.br_cmd* *u_bridge.br_p* *u_bridge.alt_bank*
+    *u_bridge.sb_wr_* *u_bridge.sb_pc_* *u_bridge.sub_st*
+    *u_flash.meta_stride*
 }
 
 proc matches_any {name pats} {
@@ -40,14 +39,13 @@ foreach c $all_ffs {
     if {[llength $q_net] == 0} { continue }
     set nname [get_full_name $q_net]
 
-    if {[string match *sys_rst_n* $nname]} {
+    if {[string match *sys_rst_n* $nname] || [string match *rst_sync* $nname]} {
         lappend sys_rst_ff $c
     }
-    if {[matches_any $nname $steady_pats]} {
-        lappend steady_ctrl_src $c
-    }
-    if {![matches_any $nname $fast_pats] || [string match *u_opi*addr_reg* $nname]} {
+    if {[matches_any $nname $core_ce_pats]} {
         lappend core_ce_ffs $c
+    } elseif {[matches_any $nname $steady_pats]} {
+        lappend steady_ctrl_src $c
     }
 }
 
