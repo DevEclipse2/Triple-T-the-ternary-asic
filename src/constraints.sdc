@@ -9,7 +9,6 @@ set all_ffs [get_cells -quiet -hierarchical -filter "ref_name =~ *dff*"]
 set core_ce_pats {
     *u_brains*
     *psram_base_bin20*
-    *u_opi*addr_reg*
     *alu_command* *tritwise_command* *tritshift_tritwise_command*
     *alu_t4_* *alu_t1_* *br_cmd_done*
 }
@@ -19,6 +18,17 @@ set steady_pats {
     *br_cmd* *br_p0* *br_p1* *br_p2* *cmd_bank* *alt_bank*
     *sb_wr_* *sb_pc_* *sub_st* *meta_stride*
 }
+
+# 50 MHz registers that capture slow u_brains / u_wall combinational outputs on core_ce
+set capture_pats {
+    *u_flash.shift_reg*
+    *u_opi*addr_reg*
+    *staging_buf*
+    *opi_wdata*
+    *sb_wr_12t_data*
+    *io_latch_data*
+}
+
 proc matches_any {name pats} {
     foreach p $pats {
         if {[string match $p $name]} { return 1 }
@@ -29,6 +39,7 @@ proc matches_any {name pats} {
 set sys_rst_ff {}
 set core_ce_ffs {}
 set steady_ctrl_src {}
+set core_ce_capture_ffs {}
 
 foreach c $all_ffs {
     set cname [get_full_name $c]
@@ -47,9 +58,12 @@ foreach c $all_ffs {
     } elseif {[matches_any $nname $steady_pats]} {
         lappend steady_ctrl_src $c
     }
+    if {[matches_any $nname $capture_pats]} {
+        lappend core_ce_capture_ffs $c
+    }
 }
 
-puts "MCP DEBUG: all_ffs=[llength $all_ffs], core_ce_ffs=[llength $core_ce_ffs], steady_ctrl_src=[llength $steady_ctrl_src]"
+puts "MCP DEBUG: all_ffs=[llength $all_ffs], core_ce_ffs=[llength $core_ce_ffs], steady_ctrl_src=[llength $steady_ctrl_src], capture_ffs=[llength $core_ce_capture_ffs]"
 
 if {[llength $sys_rst_ff] > 0} {
     set_false_path -from $sys_rst_ff
@@ -61,4 +75,14 @@ if {[llength $core_ce_ffs] > 0} {
 if {[llength $steady_ctrl_src] > 0 && [llength $core_ce_ffs] > 0} {
     set_multicycle_path 4 -setup -from $steady_ctrl_src -to $core_ce_ffs
     set_multicycle_path 3 -hold  -from $steady_ctrl_src -to $core_ce_ffs
+}
+if {[llength $core_ce_capture_ffs] > 0} {
+    if {[llength $core_ce_ffs] > 0} {
+        set_multicycle_path 4 -setup -from $core_ce_ffs -to $core_ce_capture_ffs
+        set_multicycle_path 3 -hold  -from $core_ce_ffs -to $core_ce_capture_ffs
+    }
+    if {[llength $steady_ctrl_src] > 0} {
+        set_multicycle_path 4 -setup -from $steady_ctrl_src -to $core_ce_capture_ffs
+        set_multicycle_path 3 -hold  -from $steady_ctrl_src -to $core_ce_capture_ffs
+    }
 }
