@@ -99,14 +99,6 @@
 
   "PNR_SDC_FILE": "dir::constraints.sdc",
   "SIGNOFF_SDC_FILE": "dir::constraints.sdc",
-
-  "EXTRA_LEFS": [
-    "dir::build_art/silicon_art_macro_m4.lef"
-  ],
-  "EXTRA_GDS_FILES": [
-    "dir::build_art/silicon_art_macro_m4.gds"
-  ],
-  "MACRO_PLACEMENT_CFG": "dir::macro_placement.cfg",
   "PL_MACRO_HALO": "0.0 0.0",
   "PL_MACRO_CHANNEL": "0.56 3.92",
   "GRT_ANTENNA_ITERS": 4,
