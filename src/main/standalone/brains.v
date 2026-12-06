@@ -394,7 +394,6 @@ module brains(
             end
         end
     endtask
-    /*
     task write_any_reg_1t;
         input       use_mask;
         input       w_allow;
