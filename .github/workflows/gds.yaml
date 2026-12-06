@@ -15,7 +15,7 @@ jobs:
       - name: Install GHDL
         run: sudo apt-get update && sudo apt-get install -y ghdl
       - name: Autogenerate VHDL
-        working-directory: Triple-T-the-ternary-asic/src
+        working-directory: ../src
         run: python3 autogen.py
 
       - name: Synthesize VHDL submodule to Verilog
