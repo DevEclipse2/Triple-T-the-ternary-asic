@@ -12,17 +12,6 @@ jobs:
         uses: actions/checkout@v6
         with:
           submodules: recursive
-      - name: Install GHDL
-        run: sudo apt-get update && sudo apt-get install -y ghdl
-      - name: Autogenerate VHDL
-        working-directory: ../src
-        run: python3 autogen.py
-
-      - name: Synthesize VHDL submodule to Verilog
-        run: |
-          ghdl --synth --std=08 --out=verilog \
-            Triple-T-the-ternary-asic/src/generated.vhdl \
-            -e asic_harness > src/spudx.v
       - name: Build GDS
         uses: TinyTapeout/tt-gds-action@ttgf26c
         with:
