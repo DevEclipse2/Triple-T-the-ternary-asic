@@ -10,15 +10,15 @@ set core_ce_pats {
     *u_brains*
     *psram_base_bin20*
     *u_opi*addr_reg*
+    *alu_command* *tritwise_command* *tritshift_tritwise_command*
+    *alu_t4_* *alu_t1_* *br_cmd_done*
 }
 
-# 50 MHz bridge registers that hold steady across core_ce when feeding u_brains / u_wall
+# 50 MHz bridge/flash registers that hold steady across core_ce when feeding u_brains / u_wall
 set steady_pats {
-    *u_bridge.br_cmd* *u_bridge.br_p* *u_bridge.alt_bank*
-    *u_bridge.sb_wr_* *u_bridge.sb_pc_* *u_bridge.sub_st*
-    *u_flash.meta_stride*
+    *br_cmd* *br_p0* *br_p1* *br_p2* *cmd_bank* *alt_bank*
+    *sb_wr_* *sb_pc_* *sub_st* *meta_stride*
 }
-
 proc matches_any {name pats} {
     foreach p $pats {
         if {[string match $p $name]} { return 1 }
