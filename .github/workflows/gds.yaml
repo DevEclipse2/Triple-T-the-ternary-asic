@@ -8,19 +8,21 @@ jobs:
   gds:
     runs-on: ubuntu-24.04
     steps:
-      - name: Install GHDL
-        run: sudo apt-get update && sudo apt-get install -y ghdl
-      - name: Autogenerate VHDL
-        run: python3 ../src/autogen.py
-      - name: Synthesize VHDL submodule to Verilog
-        run: |
-          ghdl --synth --std=08 --out=verilog \
-                - "generated.vdhl" \
-            -e asic_harness > src/spudx.v
-      - name: checkout repo
+      - name: checkout repo      
         uses: actions/checkout@v6
         with:
           submodules: recursive
+      - name: Install GHDL
+        run: sudo apt-get update && sudo apt-get install -y ghdl
+      - name: Autogenerate VHDL
+        working-directory: Triple-T-the-ternary-asic/src
+        run: python3 autogen.py
+
+      - name: Synthesize VHDL submodule to Verilog
+        run: |
+          ghdl --synth --std=08 --out=verilog \
+            Triple-T-the-ternary-asic/src/generated.vhdl \
+            -e asic_harness > src/spudx.v
       - name: Build GDS
         uses: TinyTapeout/tt-gds-action@ttgf26c
         with:
