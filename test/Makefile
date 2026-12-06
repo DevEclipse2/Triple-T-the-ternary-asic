@@ -7,7 +7,7 @@ FST ?= -fst # Use more efficient FST format
 TOPLEVEL_LANG ?= verilog
 SRC_DIR = $(PWD)/../src
 PROJECT_SOURCES = \
-	main/tt_um_triple_t_devEclipse2.v \
+	main/triple_t_devEclipse2.v \
 	main/standalone/brains.v\
 	main/standalone/chipset_bridge.v\
 	main/standalone/clock_addr_wall.v\
