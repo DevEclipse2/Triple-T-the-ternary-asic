@@ -1,8 +1,8 @@
 from pathlib import Path
 import yaml
 
-ROOT = Path(__file__).resolve().parents[2]
-INFO = ROOT / "info.yaml"
+ROOT = Path(__file__).resolve()
+INFO = ROOT / "main/collab/info.yaml"
 SRC = ROOT # /  "src"
 GENERATED = ROOT / "src/generated.vhdl"
 
