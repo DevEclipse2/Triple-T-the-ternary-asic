@@ -14,19 +14,22 @@ set core_ce_pats {
 }
 
 # 50 MHz bridge/flash registers that hold steady across core_ce when feeding u_brains / u_wall
+# 50 MHz bridge/flash registers that hold steady across core_ce when feeding u_brains / u_wall
 set steady_pats {
     *br_cmd* *br_p0* *br_p1* *br_p2* *cmd_bank* *alt_bank*
     *sb_wr_* *sb_pc_* *sub_st* *meta_stride*
+    *u_bridge.bstate* *u_bridge.pif_byte_cnt*
 }
 
 # 50 MHz registers that capture slow u_brains / u_wall combinational outputs on core_ce
 set capture_pats {
-    *u_flash.shift_reg*
+    *u_flash.shift_reg* *flash_byte_data*
     *u_opi*addr_reg*
     *staging_buf*
     *opi_wdata*
     *sb_wr_12t_data*
-    *io_latch_data*
+    *io_latch_data* *q0_latch_data*
+    *pif_uio_out*
 }
 
 proc matches_any {name pats} {
