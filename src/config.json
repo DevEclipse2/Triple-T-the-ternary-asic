@@ -86,7 +86,7 @@
     "gf180mcu_fd_sc_mcu7t5v0__clkbuf_4",
     "gf180mcu_fd_sc_mcu7t5v0__clkbuf_8"
   ],
-"SYNTH_AUTONAME": true,
+"SYNTH_AUTONAME": false,
 "GRT_ADJUSTMENT": 0.05,
 "GRT_OVERFLOW_ITERS": 50,
 "RUN_POST_GRT_DESIGN_REPAIR": true,
@@ -103,8 +103,5 @@
   "PL_MACRO_CHANNEL": "0.56 3.92",
   "GRT_ANTENNA_ITERS": 4,
   "RUN_HEURISTIC_DIODE_INSERTION": false,
-"GRT_LAYER_ADJUSTMENTS": [0.0, 0.05, 0.05, 0.0, 0.0],
-"MAGIC_GDS_FLATGLOB": ["*__fill_*", "*__tap_*", "*__endcap_*"],
-"OPENROAD_NUM_CORES": 2,
-"MAGIC_DRC_NUM_CORES": 2
+  "GRT_LAYER_ADJUSTMENTS": [0.0, 0.05, 0.05, 0.0, 0.0]
 }
