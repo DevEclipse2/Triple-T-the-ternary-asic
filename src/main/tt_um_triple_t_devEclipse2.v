@@ -143,11 +143,6 @@
 `default_nettype none
 
 module tt_um_triple_t_devEclipse2 (
-    `ifdef USE_POWER_PINS
-    inout VPWR,
-    inout VGND,
-    `endif
-
     input  wire [7:0] ui_in,
     output wire [7:0] uo_out,
     input  wire [7:0] uio_in,
