@@ -775,7 +775,7 @@ module chipset_bridge (
                             sb_pc_load       <= 1'b0;
                             sb_pc_inc        <= 1'b0;
                             latch_psram_base <= 1'b0;
-                            bstate           <= B_FETCH_WORD;
+                            bstate           <= sb_pc_inc ? B_DECODE : B_FETCH_WORD;
                         end
                     end
 
