@@ -501,7 +501,7 @@ module chipset_bridge (
                                     4'b1001: begin imm_target <= 2'd0; sub_st <= 2'd0; bstate <= B_FETCH_IMM; pif_byte_cnt <= 3'd0; end
                                     4'b1010: if (core_ce) begin // SPI 0 stream from 12t reg[p1]
                                         flash_jump_req <= 1'b1;
-                                        bstate         <= B_FETCH_WORD;
+                                        bstate         <= B_WAIT_CE;
                                     end
                                     4'b1011: begin
                                         case (br_p1)
