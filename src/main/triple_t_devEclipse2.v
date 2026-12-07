@@ -154,6 +154,35 @@ module tt_um_triple_t_devEclipse2 (
 );
 
 
+
+    /*
+    t3_harness u_harness
+    (
+    .clk(),
+    .rst_n(rst_n),
+    .ena(), // enable // hold up i'll have to figure this out
+    .ui_in(), // tt signal
+    input  [7:0] uio_in, // tt signal
+    input  imux_sel, // high when i'm selected
+    input  [1:0] re_cmd, // register bank command (bit 1 read, bit 0 write, both same as none)
+    input  [7:0] re_addr, // register bank address
+    input  [7:0] re_i,  // you -> register bank 
+    input  [7:0] t3_q, // see gdoc
+    output [7:0] uo_out, // tt signal
+    output [7:0] uio_out, // tt signal
+    output [7:0] uio_oe, // tt signal
+    output [7:0] re_o, // register bank -> you
+    output [7:0] t3_x, // see gdoc
+    output [7:0] t3_a, // see gdoc
+    output [7:0] t3_b // see gdoc
+    );
+    */
+
+
+
+
+
+
     //clock wall
     //like the blackwall
     wire        sys_rst_n, clk_div4;
