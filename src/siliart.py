@@ -185,14 +185,14 @@ ART_PLACEMENTS = [
     ('Ultimate_Eye_Test.png'        ,1, 1,70.0, 148, '69px', 'N', True, True),  # 36x36 px icon in col 1
     ('npl.png'              ,21, 3,100.0,117, '57px', 'N', True, True),  # 36x36 px icon in col 1
     ('Skw_38.png'           ,12, 4, 40.0,179, '57px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
-    #('Hack_Yahu_38.png'             ,12, 4,210.0,166,'57px', 'N', True, False),  # 57x57 px sprite in col 2
+    ('Hack_Yahu_38.png'             ,12, 4,210.0,166,'57px', 'N', True, False),  # 57x57 px sprite in col 2
     #('49_Pix_Ver.png'               ,12, 4,360.0,170, '69px', 'N', True, False),  # 36x36 px icon in col 1
     ('46px_Tigersoul.png'           ,3, 1,180.0, 71,'69px', 'N', True, False),  # 57x57 px sprite in col 2
     ('kino.png'           ,2, 3,280.0, 138,'69px', 'N', True, False),  # 57x57 px sprite in col 2
 ]
 
 # ==============================================================================
-def nnw_keep_probability(col, y, total_cols=36, max_y=1100.0):
+def nnw_keep_probability(col, y, total_cols=36, max_y=700.0):
     """Returns acceptance probability in [0.15, 1.0], tapering down in the North-to-Northwest corner."""
     u = max(0.0, min(1.0, col / max(1, total_cols - 1)))  # 0 = West, 1 = East
     v = max(0.0, min(1.0, y / max_y))                     # 0 = South, 1 = North
