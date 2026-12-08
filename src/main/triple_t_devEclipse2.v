@@ -142,7 +142,7 @@
 
 `default_nettype none
 
-module tt_um_triple_t_devEclipse2 (
+module triple_t_devEclipse2 (
     input  wire [7:0] ui_in,
     output wire [7:0] uo_out,
     input  wire [7:0] uio_in,
@@ -415,10 +415,9 @@ module tt_um_triple_t_devEclipse2 (
 
 
 
-    //temp disabled 4 now
-    // //arts and crafts
-    // (* keep *)
-    // silicon_art_macro_m4 u_silicon_art ();
+    //arts and crafts
+    (* keep *)
+    silicon_art_macro_m4 u_silicon_art ();
 
     brains u_brains (
         .mode_switch                (cmd_bank),
