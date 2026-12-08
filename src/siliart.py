@@ -265,7 +265,7 @@ def render_wrapped_west_passage(lines, start_col, ly, size_preset='69px', lines_
     return rects
 
 
-def place_random_quotes(shapes, quotes, total_cols=36, y_min=20.0, y_max=1100.0,
+def place_random_quotes(shapes, quotes, total_cols=36, y_min=20.0, y_max=720.0,
                         wrap_width=40, lines_per_col=1, seed=1958):
     """
     Second-pass unique quote & long-sentence placer:
