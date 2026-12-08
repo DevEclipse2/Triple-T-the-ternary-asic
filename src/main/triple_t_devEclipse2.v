@@ -416,8 +416,8 @@ module tt_um_triple_t_devEclipse2 (
 
 
     // //arts and crafts
-    // (* keep *)
-    // silicon_art_macro_m4 u_silicon_art ();
+    (* keep *)
+    silicon_art_macro_m4 u_silicon_art ();
 
     brains u_brains (
         .mode_switch                (cmd_bank),
