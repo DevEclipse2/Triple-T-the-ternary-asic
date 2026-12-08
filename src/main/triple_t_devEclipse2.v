@@ -153,9 +153,6 @@ module tt_um_triple_t_devEclipse2 (
     input  wire       rst_n
 );
 
-
-
-    /*
     t3_harness u_harness
     (
     .clk(),
@@ -176,7 +173,6 @@ module tt_um_triple_t_devEclipse2 (
     output [7:0] t3_a, // see gdoc
     output [7:0] t3_b // see gdoc
     );
-    */
 
 
 
