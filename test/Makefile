@@ -25,7 +25,6 @@ PROJECT_SOURCES = \
 	main/alu/simulated/tritwise_2.v \
 	main/alu/simulated/tritwise_3.v \
 	silicon_art_macro_m4.v
-
 ifneq ($(GATES),yes)
 
 # RTL simulation:
