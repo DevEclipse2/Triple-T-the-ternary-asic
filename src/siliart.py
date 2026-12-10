@@ -189,6 +189,7 @@ ART_PLACEMENTS = [
     #('49_Pix_Ver.png'               ,12, 4,360.0,170, '69px', 'N', True, False),  # 36x36 px icon in col 1
     ('46px_Tigersoul.png'           ,3, 1,180.0, 71,'69px', 'N', True, False),  # 57x57 px sprite in col 2
     ('kino.png'           ,2, 3,280.0, 138,'69px', 'N', True, False),  # 57x57 px sprite in col 2
+    ('chitchat.png'        ,3,4,180.0, 251, '69px', 'N', True, False),  # 36x36 px icon in col 1
 ]
 
 # ==============================================================================
