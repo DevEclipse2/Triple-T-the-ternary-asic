@@ -174,7 +174,7 @@ TEXT_PLACEMENTS = [
 # Note: Width in pixels automatically scales to `col_span * preset_cols` (e.g. col_span=3 @ '69px' = 207 px wide!)
 ART_PLACEMENTS = [
     #('approved_01.png', 0, 1, 45.0, 19, '19px', 'N', True, False),  # 19x19 px icon in col 0
-    #('me.png'               , 4, 6,20.0, 228, '57px', 'N', True, False),  # 36x36 px icon in col 1
+    ('me.png'               , 4, 6,20.0, 228, '57px', 'N', True, False),  # 36x36 px icon in col 1
     ('hotel_main.png'        ,28, 1, 20.0,397, '69px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
     ('hotel_sign.png'        ,29, 1, 20.0,397, '69px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
     ('Cmp_Logo.png'                 ,17, 1, 20.0, 50, '69px', 'N', True, False),  # 36x36 px icon in col 1
@@ -189,7 +189,7 @@ ART_PLACEMENTS = [
     #('49_Pix_Ver.png'               ,12, 4,360.0,170, '69px', 'N', True, False),  # 36x36 px icon in col 1
     ('46px_Tigersoul.png'           ,3, 1,180.0, 71,'69px', 'N', True, False),  # 57x57 px sprite in col 2
     ('kino.png'           ,2, 3,280.0, 138,'69px', 'N', True, False),  # 57x57 px sprite in col 2
-    ('chitchat.png'        ,3,4,180.0, 251, '69px', 'N', True, False),  # 36x36 px icon in col 1
+    ('chitchat.png'        ,3,4,480.0, 251, '69px', 'N', True, False),  # 36x36 px icon in col 1
 ]
 
 # ==============================================================================
