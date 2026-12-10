@@ -53,10 +53,24 @@ module brains(
     //results here
     input wire [7:0] alu_t4_o,
     input wire [1:0] alu_t1_o,
-    input wire [15:0] alu_multiply_o
+    input wire [15:0] alu_multiply_o,
+    output wire [7:0]  sp0_trib0_out,
+    // 4-Bank Dual-Port SRAM Interface (25 MHz aligned via sram_clk_div2)
+    input  wire        sram_clk_div2,
+    output reg         sram_mode,      // 0 = 2-bank data/2-bank code, 1 = 3-bank data/1-bank code
+    output reg  [6:0]  t3_data_addr,   // 0..63 (mode 0) or 0..127 (mode 1)
+    output reg         t3_data_we,
+    output reg  [23:0] t3_data_wdata,
+    input  wire [23:0] t3_data_rdata,
 
+    output reg  [6:0]  t3_code_addr,   // 0..127 (mode 0) or 0..63 (mode 1)
+    output reg         t3_code_we,
+    output reg  [15:0] t3_code_wdata,
+    input  wire [15:0] t3_code_rdata
 );
+
     reg [7:0] sp0_trib0, sp0_trib1, sp0_trib2;
+    assign sp0_trib0_out = sp0_trib0;
 
     // Addr 2: sp1 (4t: 3, 4, 5)
     reg [7:0] sp1_trib0, sp1_trib1, sp1_trib2;
@@ -675,8 +689,7 @@ endfunction
                                         end
                                     end
                                 end
-                                
-                                // FREE: 0000, 0100, 1001, 1010, 1011, 1100, 1101, 1110, 1111
+                                // FREE: X 0000,X 0100, 1001, 1010, 1011, 1100, 1101, 1110, 1111
                                 default: ;
                             endcase
                         end
@@ -910,7 +923,7 @@ endfunction
                                     tmp_12t_lat   <= shared_rd_12t;
                                     execute_stage <= 2'b01;
                                 end
-                                // FREE: 1001, 1010, 1011, 1110
+                                // FREE: X 1001, 1010, 1011, 1110
                                 default: begin
                                     cmd_done   <= 1'b1;
                                 end

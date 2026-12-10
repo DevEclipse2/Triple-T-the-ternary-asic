@@ -58,7 +58,7 @@
         0100 : end chipset work (pop stack)
         1001 : hold until ospi/ ospi state machine finishes current job (can be read, write or refresh)
         1110 : octalram refresh
-        1111 : free space
+        1111 : bank switch
 
         1 param (some of them can be intercepted by the bridge chipset)
         *remember chip select is driven separately as any normal gpio event
@@ -138,6 +138,13 @@
         1101 : write from staging buffer to register space param 0 : buffer index (read 3 entries), param 1,2: save to register locations
         1110 : memory read/write from address (param 0 4 trits + r/w toggle) plus cached extended memory address, 12 t addr (param 1), 12 t addr (param 2) (for this you can call the invalid address 15 to silently drop the write/read)
         1111 : write from register space to staging buffer param 0 : buffer index (read 3 entries), param 1,2: register locations
+
+        alternate bank stuff
+
+        (on alt bank lock)
+        spudreg_read
+        spudreg_write 
+
     */
 
 `default_nettype none
@@ -153,31 +160,223 @@ module tt_um_triple_t_devEclipse2 (
     input  wire       rst_n
 );
 
+// Synchronous 25 MHz half-clock for t3_harness
+    reg clk_div2;
+    always @(posedge clk) begin
+        if (!sys_rst_n) clk_div2 <= 1'b0;
+        else            clk_div2 <= ~clk_div2;
+    end
+
+    wire [7:0] t3_uo_out, t3_uio_out, t3_uio_oe;
+    wire [7:0] spud_uo_out, spud_uio_out, spud_uio_oe;
+
+    // Route u_pinmux to t3_uo_out / t3_uio_out / t3_uio_oe, then mux with u_harness
+    wire [7:0] spud_A;
+    wire [7:0] spud_B;
+    wire [7:0] scratchpad_0_data;
+
+    wire imux_sel = ui_in[0]; //select his not mine
+    assign uo_out  = imux_sel ? spud_uo_out : t3_uo_out;
+    assign uio_out = imux_sel ? spud_uio_out: t3_uio_out;
+    assign uio_oe  = imux_sel ? spud_uio_oe : t3_uio_oe;    
+    wire  [7:0] harness_read;
+    // t3_harness u_harness
+    // (
+    //     .clk(clk_div2), //use half clock
+    //     .rst_n(rst_n),
+    //     .ena(1'b1), // enable // hold up i'll have to figure this out
+    //     .ui_in(), // tt signal
+    //     .imux_sel(imux_sel), // high when i'm selected
+    //     .t3_update(), //my data ready
+    //     .spudx_update(), //their data ready
+    //     .t3_q(), // see gdoc
+    //     // output [7:0] t3_x, // see gdoc
+    //     .t3_a(spud_A), // see gdoc
+    //     .t3_b(spud_B) // see gdoc
+    // );
+
     t3_harness u_harness
     (
-    .clk(),
+    // Tiny Tapeout standard signals
+    .clk(clk),
     .rst_n(rst_n),
-    .ena(), // enable // hold up i'll have to figure this out
-    .ui_in(), // tt signal
-    input  [7:0] uio_in, // tt signal
-    input  imux_sel, // high when i'm selected
-    input  [1:0] re_cmd, // register bank command (bit 1 read, bit 0 write, both same as none)
-    input  [7:0] re_addr, // register bank address
-    input  [7:0] re_i,  // you -> register bank 
-    input  [7:0] t3_q, // see gdoc
-    output [7:0] uo_out, // tt signal
-    output [7:0] uio_out, // tt signal
-    output [7:0] uio_oe, // tt signal
-    output [7:0] re_o, // register bank -> you
-    output [7:0] t3_x, // see gdoc
-    output [7:0] t3_a, // see gdoc
-    output [7:0] t3_b // see gdoc
+    .ui_in(ui_in[7:1]),   // ui_in[0] is for common mux
+    .uo_out(spud_uo_out),
+    .uio_in(uio_in), // tt signal
+    .uo_out(spud_uo_out), // tt     signal
+    .uio_out(spud_uio_out), // tt signal
+    .uio_oe(spud_uio_oe), // tt signal
+    // T3 Interface
+    .t3_x(),//i seriously do not know what this is for
+    .t3_a(spud_A),
+    .t3_b(spud_B),
+    .t3_q(harness_read), //read scratch 0
+    .t3ps(),//handshake to harness maybe 
+    .t3pm(), //handshake from harness 
+
+    // SRAM Access (master)
+    output wire       ms0w0,
+    output wire [6:0] ms0a0,
+    output wire [7:0] ms0i0,
+    input  wire [7:0] ms0o0,
+
+    output wire       ms0w1,
+    output wire [6:0] ms0a1,
+    output wire [7:0] ms0i1,
+    input  wire [7:0] ms0o1,
+
+    output wire       ms1w0,
+    output wire [6:0] ms1a0,
+    output wire [7:0] ms1i0,
+    input  wire [7:0] ms1o0,
+
+    output wire       ms1w1,
+    output wire [6:0] ms1a1,
+    output wire [7:0] ms1i1,
+    input  wire [7:0] ms1o1,
+
+    // SRAM Access (secondary)
+    output wire       ss0w0,
+    output wire [6:0] ss0a0,
+    output wire [7:0] ss0i0,
+    input  wire [7:0] ss0o0,
+
+    output wire       ss0w1,
+    output wire [6:0] ss0a1,
+    output wire [7:0] ss0i1,
+    input  wire [7:0] ss0o1,
+
+    output wire       ss1w0,
+    output wire [6:0] ss1a0,
+    output wire [7:0] ss1i0,
+    input  wire [7:0] ss1o0,
+
+    output wire       ss1w1,
+    output wire [6:0] ss1a1,
+    output wire [7:0] ss1i1,
+    input  wire [7:0] ss1o1
+);
+    //sram macros
+    //2xdp, 1xsp
+
+    //single port
+    wire [6:0] single_sram_addr;
+    wire [6:0] dual0_sram_addr;
+    wire [6:0] dual1_sram_addr;
+
+    assign dual0a_sram_addr = imux_sel ? spud_d0a_sram_addr : t3_d0_sram_addr;
+    assign dual1a_sram_addr = imux_sel ? spud_d1b_sram_addr : t3_d1_sram_addr;
+
+
+    //theres less flexability on this to save clock cycles
+
+
+
+    //alternate mode : 2 12 trit banks, 2 command banks
+    //for the 12 trit banks, use a consecutive read to get 4 bytes and ignore the 4th one for 12 trits
+    //since we are running at half clock this does not matter a lot
+
+    //t3 sram control 
+    wire [6:0]  t3_sram_addr;      //address 1
+    wire [6:0]  t3_sram_addr_p2 = t3_sram_addr + 7'd1; //the nezt addresss
+    wire        t3_sram_we;        // 12 trit we 
+    wire        t3_sram3_we;       // 4th bank we
+    wire [23:0] t3_sram_wdata;     // {ss0, ms1, ms0}
+    wire [7:0]  t3_sram3_wdata;    // 4th bank (ss1) write data
+
+    //you can read 2 at basically the same time
+    wire [23:0] t3_sram_rdata   = {ss0o0, ms1o0, ms0o0};    //12 trit 1
+    wire [23:0] t3_sram_rdata_p2 = {ss0o1, ms1o1, ms0o1};   //12 trit 2
+    wire [15:0] t3_sram3_code   = {ss1o0, ss1o1};           //16 bit instr fetch
+    //the instruction port is fed thru the same bank
+    //uses additional commands to switch intake to here and switch back out
+
+    //chipset bridge stuffs
+    wire [5:0]  t3_data_addr;    // 0..63 (64 x 12-trit words across ms0 + ms1)
+    wire        t3_data_we;      // Active-high write enable from chipset_bridge
+    wire [23:0] t3_data_wdata;   // 12-trit write data
+    wire [23:0] t3_data_rdata = {ms0o1, ms1o0, ms0o0}; // 4th byte (ms1o1) ignored
+
+    wire [6:0]  t3_code_addr;    // 0..127 (128 x 16-bit instructions across ss0 + ss1)
+    wire        t3_code_we;      // Active-high write enable (for loading code into SRAM)
+    wire [15:0] t3_code_wdata;   // 16-bit instruction write data
+    wire [15:0] t3_code_rdata = {ss0o0, ss1o0}; // {cmd, p0, p1, p2} in 1 cycle
+
+
+    //data bank 0
+
+    // Readout muxes (connect to chipset_bridge)
+    wire [23:0] t3_data_rdata = sram_mode ? {ss0o0, ms1o0, ms0o0}  // Mode 1: 3-bank (128 x 12t)
+                                          : {ms0o1, ms1o0, ms0o0}; // Mode 0: 2-bank (64 x 12t)
+
+    wire [15:0] t3_code_rdata = sram_mode ? {ss1o0, ss1o1}         // Mode 1: 1-bank (64 x 16b)
+                                          : {ss0o0, ss1o0};        // Mode 0: 2-bank (128 x 16b)
+
+    DP8TRBlock_128x8 u_sram_ms0 (
+        .a1   (imux_sel ? ms0a0 : {t3_data_addr, 1'b0}),
+        .d1   (imux_sel ? ms0i0 : t3_data_wdata[7:0]),
+        .we1  (imux_sel ? ms0w0  : t3_data_we),
+        .clk1 (clk_div2),
+        .q1   (ms0o0),
+
+        .a2   (imux_sel ? ms0a1 : {t3_data_addr, 1'b1}),
+        .d2   (imux_sel ? t3_data_wdata[23:16] : ms0i1),
+        .we2  (imux_sel ? ms0w1 : t3_data_we ),
+        .clk2 (clk_div2),
+        .q2   (ms0o1)
     );
 
+    DP8TRBlock_128x8 u_sram_ms1 (
+        .a1   (imux_sel ? ms1a0 : {t3_data_addr, 1'b0}),
+        .d1   (imux_sel ? ms1i0 : t3_data_wdata[15:8]),
+        .we1  (imux_sel ? ms1w0 : t3_data_we),
+        .clk1 (clk_div2),
+        .q1   (ms1o0),
 
+        .a2   (imux_sel ? ms1a1 : {t3_data_addr, 1'b1}),
+        .d2   (imux_sel ? ms1i1 : 8'hAA),
+        .we2  (imux_sel ? ms1w1 : 1'b0),
+        .clk2 (clk_div2),
+        .q2   (ms1o1)
+    );
 
+    //cmd bank 0
+    DP8TRBlock_128x8 u_sram_ss0 (
+        .a1   (imux_sel ? ss0a0 : t3_code_addr),
+        .d1   (imux_sel ? ss0i0 : t3_code_wdata[15:8]),
+        .we1  (imux_sel ? ss0w0 : t3_code_we),
+        .clk1 (clk_div2),
+        .q1   (ss0o0),
 
+        .a2   (imux_sel ? ss0a1 : 7'd0),
+        .d2   (imux_sel ? ss0i1 : 8'h00),
+        .we2  (imux_sel ? ss0w1 : 1'b0),
+        .clk2 (clk_div2),
+        .q2   (ss0o1)
+    );
 
+    //cmd bank 1
+    DP8TRBlock_128x8 u_sram_ss1 (
+        .a1   (imux_sel ? ss1a0 : t3_code_addr),
+        .d1   (imux_sel ? ss1i0 : t3_code_wdata[7:0]),
+        .we1  (imux_sel ? ss1w0 : t3_code_we),
+        .clk1 (clk_div2),
+        .q1   (ss1o0),
+
+        .a2   (imux_sel ? ss1a1 : 7'd0),
+        .d2   (imux_sel ? ss1i1 : 8'h00),
+        .we2  (imux_sel ? ss1w1 : 1'b0),
+        .clk2 (clk_div2),
+        .q2   (ss1o1)
+    );
+    //spud stuff
+
+    /*
+        spudding about
+        new alt bank command
+        spud register read
+        spud register write
+    */
 
     //clock wall
     //like the blackwall
@@ -215,8 +414,6 @@ module tt_um_triple_t_devEclipse2 (
         .core_ce_brains(core_ce_brain),
         .core_ce_bridge(core_ce_bridge)
     );
-
-
     //hate working on this one
     wire        opi_req, opi_rw, opi_short_2b, opi_done;
     wire [23:0] opi_addr;
@@ -255,7 +452,7 @@ module tt_um_triple_t_devEclipse2 (
     spi0_flash_ctrl u_flash (
         .clk         (clk),
         .rst_n       (sys_rst_n),
-        .enable      (~pure_if_mode),
+        .enable      (~imux_sel),
         .jump_req    (flash_jump_req),
         .jump_addr   (flash_jump_addr),
         .byte_req    (flash_byte_req),
@@ -316,7 +513,7 @@ module tt_um_triple_t_devEclipse2 (
     pin_gpio_mux u_pinmux (
         .clk           (clk),
         .rst_n         (sys_rst_n),
-        .pure_if_mode  (pure_if_mode),
+        .pure_if_mode  (1'b0),
         .clk_div4      (clk_div4),
         .bus_rdy_sync  (bus_rdy_sync),
         .bus_rdy_rise  (bus_rdy_rise),
@@ -330,16 +527,16 @@ module tt_um_triple_t_devEclipse2 (
         .bus_stg_we    (bus_stg_we),
         .bus_stg_addr  (bus_stg_addr),
         .bus_stg_wdata (bus_stg_wdata),
-        .pif_hsk_out   (pif_hsk_out),
-        .pif_uio_out   (pif_uio_out),
-        .pif_uio_oe    (pif_uio_oe),
+        .pif_hsk_out   (1'b0),
+        .pif_uio_out   (8'd0),
+        .pif_uio_oe    (1'b0),
         .spi0_cs_n     (spi0_cs_n), .spi0_sclk (spi0_sclk), .spi0_mosi (spi0_mosi), .spi0_miso (spi0_miso),
         .opi_active    (opi_status[0]), .opi_cs_n (opi_cs_n), .opi_sclk (opi_sclk),
         .opi_sio_out   (opi_sio_out), .opi_sio_oe (opi_sio_oe), .opi_sio_in (opi_sio_in),
         .q0_sclk       (q0_sclk), .q0_io_out (q0_io_out), .q0_io_oe (q0_io_oe), .q0_io_in (q0_io_in),
         .q1_sclk       (q1_sclk), .q1_io_out (q1_io_out), .q1_io_oe (q1_io_oe), .q1_io_in (q1_io_in),
         .s1_sclk       (s1_sclk), .s1_mosi (s1_mosi), .s1_miso (s1_miso),
-        .ui_in         (ui_in), .uo_out (uo_out), .uio_in (uio_in), .uio_out (uio_out), .uio_oe (uio_oe)
+        .ui_in         (ui_in), .uo_out (t3_uo_out), .uio_in (uio_in), .uio_out (t3_uio_out), .uio_oe (t3_uio_oe)
     );
 
     
@@ -484,9 +681,9 @@ module tt_um_triple_t_devEclipse2 (
         .alu_t1_b                   (alu_t1_b),
         .alu_t4_o                   (alu_t4_o),
         .alu_t1_o                   (alu_t1_o),
-        .alu_multiply_o             (alu_multiply_o)
+        .alu_multiply_o             (alu_multiply_o),
+        .sp0_trib0_out              ()
     );
-
     native_wrapper_sim u_alu (
         .active_cmd_t0                (alu_command),
         .tritwise_control_0           (tritwise_command),
@@ -500,24 +697,6 @@ module tt_um_triple_t_devEclipse2 (
         .trit4_out_cout_0                   (alu_t1_o),
         .multiplier_out_0             (alu_multiply_o)
     );
-
-    /*module native_wrapper_sim (
-    // inout  wire        VDD_1V65,
-    input  wire [2:0]  active_cmd_t0,
-
-    // Thread 0
-    input  wire [7:0]  trit4_in_a_0,
-    input  wire [7:0]  trit4_in_b_0,
-    input  wire [7:0]  trit4_in_c_0,
-    input  wire [2:0]  tritwise_control_0,
-    input  wire [2:0]  shift_control_0,
-    input  wire [1:0]  trit4_in_cin_0,
-    input  wire [1:0]  trit1_in_b_0,
-    output wire [7:0]  trit4_out_0,
-    output wire [1:0]  trit4_out_cout_0,
-    output wire [15:0] multiplier_out_0
-);*/
-
     wire _unused = &{ena, bin_addr_20b, opi_dqsm_out, opi_dqsm_oe, s1_mosi_oe, 1'b0};
 
 endmodule

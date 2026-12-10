@@ -100,6 +100,7 @@ RANDOM_QUOTES = [
     'JET',
     'CHAR',
     'VIV',
+    'HEY ITS ME ITS VERILOG',
     'MARCUS',
     'JAWN',
     'SHACKSON',
@@ -173,22 +174,8 @@ TEXT_PLACEMENTS = [
 # Format: (filename, start_col, col_span, local_y, height_px, size_preset, orientation, use_dither, invert)
 # Note: Width in pixels automatically scales to `col_span * preset_cols` (e.g. col_span=3 @ '69px' = 207 px wide!)
 ART_PLACEMENTS = [
-    #('approved_01.png', 0, 1, 45.0, 19, '19px', 'N', True, False),  # 19x19 px icon in col 0
-    ('me.png'               , 4, 6,20.0, 228, '57px', 'N', True, False),  # 36x36 px icon in col 1
-    ('hotel_main.png'        ,28, 1, 20.0,397, '69px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
-    ('hotel_sign.png'        ,29, 1, 20.0,397, '69px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
-    ('Cmp_Logo.png'                 ,17, 1, 20.0, 50, '69px', 'N', True, False),  # 36x36 px icon in col 1
-    ('Glucose.png'                  ,17, 1, 75.0, 41, '69px', 'N', True, False),  # 36x36 px icon in col 1
-    ('Eclipse_Logo_49.png'          ,17, 1,125.0, 46, '69px', 'N', True, True),  # 36x36 px icon in col 1
     ('LiteNgine_Logo_49.png'        ,0, 1,40.0, 49, '69px', 'N', True, False),  # 36x36 px icon in col 1
-    ('Kilroy.png'                   ,0, 1,130.0, 49, '69px', 'N', True, False),  # 36x36 px icon in col 1
-    ('Ultimate_Eye_Test.png'        ,1, 1,70.0, 148, '69px', 'N', True, True),  # 36x36 px icon in col 1
-    ('npl.png'              ,21, 3,100.0,117, '57px', 'N', True, True),  # 36x36 px icon in col 1
-    ('Skw_38.png'           ,12, 4, 40.0,179, '57px', 'N', False, False),  # 207x80 px panoramic diorama across cols 0..2
-    #('Hack_Yahu_38.png'             ,12, 4,210.0,166,'57px', 'N', True, False),  # 57x57 px sprite in col 2
-    #('49_Pix_Ver.png'               ,12, 4,360.0,170, '69px', 'N', True, False),  # 36x36 px icon in col 1
-    ('46px_Tigersoul.png'           ,3, 1,180.0, 71,'69px', 'N', True, False),  # 57x57 px sprite in col 2
-    ('kino.png'           ,2, 3,280.0, 138,'69px', 'N', True, False),  # 57x57 px sprite in col 2
+    ('chitchat.png'        ,12,4,80.0, 251, '69px', 'N', True, False),  # 36x36 px icon in col 1
 ]
 
 # ==============================================================================
@@ -620,15 +607,15 @@ def build_geometry(assets_dir,seed=1958):
         shapes.extend(new_rects)
 
     # Pass 2: Randomly scatter quotes in remaining clear spaces (lower density in N-NW)
-    if RANDOM_QUOTES:
-        place_random_quotes(
-            shapes,
-            RANDOM_QUOTES,
-            total_cols=max_col + 1,
-            wrap_width=40,
-            lines_per_col=2,   # 1 wrapped line per PDN track (set to 2 if you want tighter multi-track packing)
-            seed=seed,
-        )
+    # if RANDOM_QUOTES:
+    #     place_random_quotes(
+    #         shapes,
+    #         RANDOM_QUOTES,
+    #         total_cols=max_col + 1,
+    #         wrap_width=40,
+    #         lines_per_col=2,   # 1 wrapped line per PDN track (set to 2 if you want tighter multi-track packing)
+    #         seed=seed,
+    #     )
 
     if not shapes:
         raise SystemExit('No geometry generated. Check your text placements or image paths.')

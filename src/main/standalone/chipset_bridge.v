@@ -5,13 +5,6 @@ module chipset_bridge (
     input  wire        rst_n,            // Synchronized sys_rst_n (synchronous reset)
     input  wire        core_ce,          // 12.5 MHz enable from clock_addr_wall
 
-    // Pure Interface Mode (ui_0 = 1)
-    input  wire        pure_if_mode,
-    input  wire        host_hsk_sync,    // Synchronized ui_1
-    input  wire [7:0]  pif_uio_in,
-    output reg         pif_hsk_out,      // -> uo_0
-    output reg  [7:0]  pif_uio_out,
-    output reg         pif_uio_oe,
 
     // Parallel Bus -> Staging Buffer Write (from pin_gpio_mux)
     input  wire        bus_stg_we,
@@ -112,7 +105,22 @@ module chipset_bridge (
     input  wire        s1_ready,
     input  wire [15:0] s1_rx_data,
 
-    output reg         alt_bank
+    output reg         alt_bank,
+    
+    input  wire        spud_clk_div2,    // 25 MHz phase indicator from top
+
+
+    output wire [6:0] dbank0_addr,
+    output wire [6:0] dbank1_addr,
+    output wire [6:0] cbank0_addr,
+    output wire [6:0] cbank1_addr,
+
+    // Harness Command Intake (imux_sel == 1)
+    input  wire        harness_mode,   // Connect to imux_sel
+    input  wire        spudx_update,   // From u_harness.spudx_update
+    output reg         t3_update,      // To   u_harness.t3_update
+    input  wire [7:0]  spud_A,         // {cmd, p0} from u_harness.t3_a
+    input  wire [7:0]  spud_B         // {p1,  p2} from u_harness.t3_b   
 );
 
     // 16 x 16-bit Staging Buffer (32 bytes)
@@ -175,18 +183,22 @@ module chipset_bridge (
 
     // Bridge FSM States
     localparam [3:0]
-        B_WAIT_BOOT   = 4'd0,
-        B_FETCH_WORD  = 4'd1,
-        B_DECODE      = 4'd2,
-        B_WAIT_BRAINS = 4'd3,
-        B_FETCH_IMM   = 4'd4,
-        B_WAIT_CE     = 4'd5,
-        B_WAIT_DEV    = 4'd6,
-        B_OPI_RD_WAIT = 4'd7,
-        B_REG_WR2     = 4'd8,
-        B_OPI_REFRESH = 4'd9,
-        B_PIF_TX      = 4'd10,
-        B_STG_BURST   = 4'd11;
+        B_WAIT_BOOT     = 4'd0,
+        B_FETCH_WORD    = 4'd1,
+        B_DECODE        = 4'd2,
+        B_WAIT_BRAINS   = 4'd3,
+        B_FETCH_IMM     = 4'd4,
+        B_WAIT_CE       = 4'd5,
+        B_WAIT_DEV      = 4'd6,
+        B_OPI_RD_WAIT   = 4'd7,
+        B_REG_WR2       = 4'd8,
+        B_OPI_REFRESH   = 4'd9,
+        B_PIF_TX        = 4'd10,
+        B_STG_BURST     = 4'd11,
+        B_SPUD_RW       = 4'd12,
+        DEV_SRAM        = 4'd13,
+        B_SRAM_RW       = 4'd14;
+
 
     reg [3:0]  bstate;
     reg [1:0]  sub_st;        // Byte / handshake / burst read sub-state
@@ -199,14 +211,39 @@ module chipset_bridge (
     reg [1:0]  stg_burst_cnt;
 
     // Catch bridge opcodes before they hit the brains
-    wire is_bridge_op = !alt_bank && (
+
+
+    /*
+
+        new  commands
+        3p : staging buffer to sram transfer (command) (7 bit address) (4 bit address)
+        3p : staging buffer to sram (12 trit data) (7 bit address) (4 bit address)
+        3p : core reg to sram       (12 trit data) (7 bit address) (4 bit address)
+        2p : begin execute from sram (7 bit addr)
+        0p : finish execute sram
+        0p : 2 byte parallel data mode
+        2 banks of 128 bytes are used as 12trit data
+        0p : 3 byte parallel data mode
+        3 banks of 128 bytes are used as 12trit 
+        1p : subroutine pc write
+        1p : subroutine pc read
+    */
+
+    wire is_alt_bridge = alt_bank && (
+        (br_cmd == 4'b0000 && (br_p0 == 4'b0100 || br_p0 == 4'b1010 ||
+                               br_p0 == 4'b1110 || br_p0 == 4'b1111)) ||
+        (br_cmd == 4'b0001 && (br_p0 == 4'b1001 || br_p0 == 4'b1010)) ||
+        (br_cmd == 4'b0010 &&  br_p0 == 4'b1001) ||
+        (br_cmd == 4'b1101 || br_cmd == 4'b1110 || br_cmd == 4'b1111)
+    );
+    wire is_bridge_op = is_alt_bridge || (!alt_bank && (
         (br_cmd == 4'b0000 && (br_p0 == 4'b0100 || br_p0 == 4'b1001 || br_p0 == 4'b1110 || br_p0 == 4'b1111)) ||
         (br_cmd == 4'b0001 && (br_p0 == 4'b0100 || br_p0 == 4'b1001 || br_p0 == 4'b1010 ||
                                br_p0 == 4'b1011 || br_p0 == 4'b1100 || br_p0 == 4'b1101 ||
                                br_p0 == 4'b1110 || br_p0 == 4'b1111)) ||
         (br_cmd == 4'b0010 && (br_p0 == 4'b1000 || br_p0 == 4'b1001 || br_p0 == 4'b1010 ||
                                br_p0 == 4'b1011)) ||
-        (br_cmd == 4'b0111 || br_cmd == 4'b1101 || br_cmd == 4'b1110 || br_cmd == 4'b1111));
+        (br_cmd == 4'b0111 || br_cmd == 4'b1101 || br_cmd == 4'b1110 || br_cmd == 4'b1111)));
 
     // Single Shared Staging Buffer Read Port (1x 16:1 MUX instead of 3x)
     reg [3:0] stg_raddr;
@@ -221,6 +258,10 @@ module chipset_bridge (
                     stg_raddr = br_p2 + {2'b00, sub_st};
                 else if (br_cmd == 4'b1101)
                     stg_raddr = br_p0 + {2'b00, sub_st};
+                else if (alt_bank && br_cmd == 4'b1101) 
+                    stg_raddr = br_p2;
+                else if (alt_bank && br_cmd == 4'b1110) 
+                    stg_raddr = br_p2 + {3'd0, sub_st[0]};
             end
             B_FETCH_IMM: stg_raddr = stg_idx + {2'b00, sub_st};
             B_REG_WR2:   stg_raddr = br_p0 + (sub_st[0] ? 4'd2 : 4'd1);
@@ -255,16 +296,17 @@ module chipset_bridge (
                 sb_rd_12t_addr_a = (sub_st == 2'd0) ? br_p1 : br_p2;
             end
             4'b1111: begin
-                if (bstate == B_STG_BURST)
-                    sb_rd_12t_addr_a = br_p2;
-                else if (bstate == B_PIF_TX)
-                    sb_rd_12t_addr_a = (pif_byte_cnt < 3'd3) ? br_p1 : br_p2;
-                else
-                    sb_rd_12t_addr_a = br_p1;
+                if (alt_bank)              sb_rd_12t_addr_a = br_p2;
+                else if (bstate == B_STG_BURST) sb_rd_12t_addr_a = br_p2;
+                else if (bstate == B_PIF_TX)    sb_rd_12t_addr_a = (pif_byte_cnt < 3'd3) ? br_p1 : br_p2;
+                else                            sb_rd_12t_addr_a = br_p1;
             end
             default: ;
         endcase
     end
+
+
+    reg [2:0] skip_cnt;
 
     // Synchronous Reset Main FSM
     always @(posedge clk) begin
@@ -452,7 +494,16 @@ module chipset_bridge (
                                         sub_st <= 2'd0; bstate <= B_WAIT_CE;
                                     end
                                 end
-
+                                DEV_SRAM: begin
+                                    if (!sram_clk_div2) begin
+                                        t3_code_addr <= sub_pc;
+                                        t3_code_we   <= 1'b0;
+                                    end else begin
+                                        {br_cmd, br_p0, br_p1, br_p2} <= t3_code_rdata;
+                                        sub_pc <= sub_pc + 7'd1;
+                                        bstate <= B_DECODE;
+                                    end
+                                end
                                 default: begin
                                     intake_src     <= DEV_FLASH;
                                     stg_lo_pending <= 1'b0;
@@ -466,11 +517,88 @@ module chipset_bridge (
                     // Decode: Intercept Chipset Ops or Dispatch to Brains
                     // ---------------------------------------------------------
                     B_DECODE: begin
-                        if (!is_bridge_op) begin
+                        if (skip_cnt != 3'd0) begin
+                            skip_cnt <= skip_cnt - 3'd1;
+                            alt_bank <= 1'b0;
+                            bstate   <= B_FETCH_WORD; // Discard instruction, keep Flash streaming
+                        end
+                        else if (!is_bridge_op) begin
                             if (core_ce) begin
                                 br_cmd_valid <= 1'b1;
                                 bstate       <= B_WAIT_BRAINS;
                             end
+                        end else if (is_alt_bridge) begin
+                            case (br_cmd)
+                                4'b0000: begin
+                                    case (br_p0)
+                                        4'b0100: begin // Finish execute SRAM
+                                            intake_src     <= saved_intake_src;
+                                            stg_lo_pending <= 1'b0;
+                                            sub_st         <= 2'd0;
+                                            if (!alt_sticky) alt_bank <= 1'b0;
+                                            bstate <= B_FETCH_WORD;
+                                        end
+                                        4'b1010: begin sram_mode <= 1'b0; if (!alt_sticky) alt_bank <= 1'b0; bstate <= B_FETCH_WORD; end
+                                        4'b1110: begin sram_mode <= 1'b1; if (!alt_sticky) alt_bank <= 1'b0; bstate <= B_FETCH_WORD; end
+                                        4'b1111: begin alt_bank <= 1'b0; alt_sticky <= 1'b0; bstate <= B_FETCH_WORD; end
+                                        default: bstate <= B_FETCH_WORD;
+                                    endcase
+                                end
+
+                                4'b0001: if (core_ce) begin
+                                    if (br_p0 == 4'b1001) begin // Sub PC Write
+                                        sub_pc <= sb_rd_12t_data_a[6:0];
+                                        if (!alt_sticky) alt_bank <= 1'b0;
+                                        bstate <= B_FETCH_WORD;
+                                    end else begin              // Sub PC Read -> reg[p1]
+                                        sb_wr_12t_en   <= 1'b1;
+                                        sb_wr_12t_addr <= br_p1;
+                                        sb_wr_12t_data <= {17'd0, sub_pc};
+                                        if (!alt_sticky) alt_bank <= 1'b0;
+                                        bstate <= B_WAIT_CE;
+                                    end
+                                end
+
+                                4'b0010: begin // Begin execute SRAM at {p1[2:0], p2}
+                                    saved_intake_src <= intake_src;
+                                    intake_src       <= DEV_SRAM;
+                                    sub_pc           <= {br_p1[2:0], br_p2};
+                                    stg_lo_pending   <= 1'b0;
+                                    sub_st           <= 2'd0;
+                                    if (!alt_sticky) alt_bank <= 1'b0;
+                                    bstate <= B_FETCH_WORD;
+                                end
+
+                                4'b1101: begin // Staging <-> SRAM (Command 16b)
+                                    if (!br_p0[3]) t3_code_wdata <= stg_rdata;
+                                    sub_st <= 2'd0;
+                                    bstate <= B_SRAM_RW;
+                                end
+
+                                4'b1110: begin // Staging <-> SRAM (12t Data 24b)
+                                    if (br_p0[3]) begin
+                                        sub_st <= 2'd0;
+                                        bstate <= B_SRAM_RW;
+                                    end else if (sub_st == 2'd0) begin
+                                        t3_data_wdata[23:8] <= stg_rdata;
+                                        sub_st              <= 2'd1;
+                                    end else begin
+                                        t3_data_wdata[7:0] <= stg_rdata[15:8];
+                                        sub_st             <= 2'd0;
+                                        bstate             <= B_SRAM_RW;
+                                    end
+                                end
+
+                                4'b1111: begin // Core Reg <-> SRAM (12t Data 24b)
+                                    if (br_p0[3] || core_ce) begin
+                                        if (!br_p0[3]) t3_data_wdata <= sb_rd_12t_data_a;
+                                        sub_st <= 2'd0;
+                                        bstate <= B_SRAM_RW;
+                                    end
+                                end
+
+                                default: bstate <= B_FETCH_WORD;
+                            endcase
                         end else begin
                             // === 0-PARAM ===
                             if (br_cmd == 4'b0000) begin
@@ -487,6 +615,11 @@ module chipset_bridge (
                                     end
                                     4'b1001: begin wait_sel <= 4'b0110; rx_to_stg <= 1'b0; bstate <= B_WAIT_DEV; end
                                     4'b1110: begin ref_cnt <= 4'd8; bstate <= B_OPI_REFRESH; end
+                                    4'b1010: begin 
+                                        alt_bank <= 1'b1;
+                                        alt_sticky <= 1'b1; 
+                                        bstate <= B_FETCH_WORD; 
+                                    end
                                     4'b1111: begin
                                         alt_bank <= 1'b1;
                                         bstate   <= B_FETCH_WORD;
@@ -608,6 +741,19 @@ module chipset_bridge (
                                             default:   begin rx_to_stg <= 1'b0; bstate <= B_FETCH_WORD; end
                                         endcase
                                     end
+                                    4'b1100: if (alt_bank) begin
+                                        //skip conditional
+                                        /*
+                                            param 0: addr + skip count [2]
+                                            param 1: skip count [1:0], compare immediate
+                                        */
+                                        if ((br_p1[1:0] == 2'b11 && sb_rd_1t_data != 2'b10) || (br_p1[1:0] == sb_rd_1t_data))
+                                        begin
+                                            skip_cnt <= {br_p0[0], br_p1[3:2]};
+                                        end
+                                        alt_bank <= 1'b0;
+                                        bstate   <= B_FETCH_WORD;
+                                    end
                                     default: bstate <= B_FETCH_WORD;
                                 endcase
 
@@ -687,7 +833,7 @@ module chipset_bridge (
                     B_WAIT_BRAINS: begin
                         if (br_cmd_done) begin
                             br_cmd_valid <= 1'b0;
-                            alt_bank     <= 1'b0;
+                            if (!alt_sticky) alt_bank <= 1'b0;
                             bstate       <= B_FETCH_WORD;
                         end
                     end
@@ -930,6 +1076,53 @@ module chipset_bridge (
                                 staging_buf[br_p0 + 4'd2] <= sb_rd_12t_data_a[23:8];
                                 stg_burst_cnt             <= 2'd0;
                                 bstate                    <= B_FETCH_WORD;
+                            end
+                        end
+                    end
+
+                    //sram
+                    B_SRAM_RW: begin
+                        if (!sram_clk_div2) begin
+                            // Setup phase before 25 MHz rising edge
+                            if (br_cmd == 4'b1101) begin
+                                t3_code_addr <= {br_p0[2:0], br_p1};
+                                // Reads: we=0. Writes: cycle 0 latches addr (we=0), cycle 1 writes (we=1)
+                                t3_code_we   <= (!br_p0[3] && sub_st == 2'd1);
+                            end else begin
+                                t3_data_addr <= {br_p0[2:0], br_p1};
+                                t3_data_we   <= (!br_p0[3] && sub_st == 2'd1);
+                            end
+                        end else begin
+                            // Sample / advance phase after 25 MHz rising edge
+                            t3_code_we <= 1'b0;
+                            t3_data_we <= 1'b0;
+
+                            if (!br_p0[3] && sub_st == 2'd0) begin
+                                // Write Cycle 0 just latched a1_latch; now do Cycle 1 to commit data
+                                sub_st <= 2'd1;
+                            end else begin
+                                sub_st <= 2'd0;
+                                if (!alt_sticky) alt_bank <= 1'b0;
+
+                                if (br_cmd == 4'b1101) begin
+                                    if (br_p0[3]) staging_buf[br_p2] <= t3_code_rdata;
+                                    bstate <= B_FETCH_WORD;
+                                end else if (br_cmd == 4'b1110) begin
+                                    if (br_p0[3]) begin
+                                        staging_buf[br_p2]        <= t3_data_rdata[23:8];
+                                        staging_buf[br_p2 + 4'd1] <= {t3_data_rdata[7:0], 8'hAA};
+                                    end
+                                    bstate <= B_FETCH_WORD;
+                                end else begin // 4'b1111: Core Reg <-> SRAM
+                                    if (br_p0[3]) begin
+                                        sb_wr_12t_en   <= 1'b1;
+                                        sb_wr_12t_addr <= br_p2;
+                                        sb_wr_12t_data <= t3_data_rdata;
+                                        bstate         <= B_WAIT_CE;
+                                    end else begin
+                                        bstate <= B_FETCH_WORD;
+                                    end
+                                end
                             end
                         end
                     end
