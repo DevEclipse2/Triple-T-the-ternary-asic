@@ -107,11 +107,91 @@
   "GRT_ANTENNA_ITERS": 4,
   "RUN_HEURISTIC_DIODE_INSERTION": false,
   "GRT_LAYER_ADJUSTMENTS": [0.0, 0.05, 0.05, 0.0, 0.0],
-  "EXTRA_LEFS": [
-    "dir::build_art/silicon_art_macro_m4.lef"
+  "MACRO_PLACEMENT_CFG": "dir::macro_placement.cfg",
+  "MACROS": {
+    "DP8TRBlock_128x8": {
+      "gds": [
+        "dir::main/collab/components/sram/macros/128x8dp_3v3r/saad_macros.gds"
+      ],
+      "lef": [
+        "dir::main/collab/components/sram/macros/128x8dp_3v3r/saad_macros.lef"
+      ],
+      "vh": [
+        "dir::main/collab/components/sram/macros/128x8dp_3v3r/saad_macros.v"
+      ]
+    },
+    "gf180mcu_ocd_ip_sram_sram64x8m8wm1": {
+      "gds": [
+        "dir::main/collab/components/sram/macros/64x8_3v3/gf180mcu_ocd_ip_sram__sram64x8m8wm1.gds"
+      ],
+      "lef": [
+        "dir::main/collab/components/sram/macros/64x8_3v3/gf180mcu_ocd_ip_sram__sram64x8m8wm1.lef"
+      ],
+      "vh": [
+        "dir::main/collab/components/sram/macros/64x8_3v3/gf180mcu_ocd_ip_sram__sram64x8m8wm1.vhdl.blackbox.v",
+        "dir::main/collab/components/sram/macros/64x8_3v3/gf180mcu_ocd_ip_sram__sram64x8m8wm1.blackbox.v"
+      ],
+      "lib": {
+        "*_ff_125C_*": [
+          "dir::main/collab/components/sram/macros/64x8_3v3/timing/gf180mcu_ocd_ip_sram__sram64x8m8wm1__ff_125C_3v60.lib"
+        ],
+        "*_ff_n40C_*": [
+          "dir::main/collab/components/sram/macros/64x8_3v3/timing/gf180mcu_ocd_ip_sram__sram64x8m8wm1__ff_n40C_3v60.lib"
+        ],
+        "*_ss_125C_*": [
+          "dir::main/collab/components/sram/macros/64x8_3v3/timing/gf180mcu_ocd_ip_sram__sram64x8m8wm1__ss_125C_3v00.lib"
+        ],
+        "*_ss_n40C_*": [
+          "dir::main/collab/components/sram/macros/64x8_3v3/timing/gf180mcu_ocd_ip_sram__sram64x8m8wm1__ss_n40C_3v00.lib"
+        ],
+        "*_tt_025C_*": [
+          "dir::main/collab/components/sram/macros/64x8_3v3/timing/gf180mcu_ocd_ip_sram__sram64x8m8wm1__tt_025C_3v30.lib"
+        ]
+      }
+    }
+  },
+  "PDN_MACRO_CONNECTIONS": [
+    ".*sram VPWR VGND vdd vss"
   ],
-  "EXTRA_GDS_FILES": [
-    "dir::build_art/silicon_art_macro_m4.gds"
+  "PDN_CONNECT_MACROS_TO_GRID": true,
+  "PDN_ENABLE_GLOBAL_CONNECTIONS": true,
+  "PDN_CFG": "dir::pdn_cfg.tcl",
+  "MAGIC_DRC_MAGLEFS": [
+    "dir::main/collab/components/sram/macros/64x8_3v3/magic/gf180mcu_ocd_ip_sram__sram64x8m8wm1.mag"
   ],
-  "MACRO_PLACEMENT_CFG": "dir::macro_placement.cfg"
+  "MAGIC_EXT_ABSTRACT": true,
+  "MAGIC_EXT_ABSTRACT_CELLS": [
+    "gf180mcu_fd_sc_mcu7t5v0__.*"
+  ],
+  "EXTRA_EXCLUDED_CELLS": [
+    "gf180mcu_fd_sc_mcu7t5v0__dly*"
+  ],
+  "MAGIC_DRC_USE_GDS": false,
+  "MAGIC_GDS_FLATGLOB": [
+    "*$$*",
+    "M1_N*",
+    "M1_P*",
+    "M2_M1*",
+    "M3_M2*",
+    "nmos_5p0*",
+    "nmos_1p2*",
+    "pmos_5p0*",
+    "pmos_1p2*",
+    "via1_*",
+    "ypass_gate*",
+    "G_ring_*",
+    "dcap_103*",
+    "din_*",
+    "mux821_*",
+    "rdummy_*",
+    "pmoscap_*",
+    "xdec_*",
+    "ypredec*",
+    "xpredec*",
+    "prexdec_*",
+    "xdec8_*",
+    "xdec16_*",
+    "xdec32_*",
+    "sa_*"
+  ]
 }
