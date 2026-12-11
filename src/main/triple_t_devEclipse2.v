@@ -190,8 +190,7 @@ module tt_um_triple_t_devEclipse2 (
         .flash_addr_24b   (flash_addr_24b),
         .core_ce_brains(core_ce_brain),
         .core_ce_bridge(core_ce_bridge),
-        .sclk_phase(sclk_phase),
-        .bin_addr_20b(bin_addr_20b)
+        .sclk_phase(sclk_phase)
     );
 
 
