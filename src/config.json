@@ -122,8 +122,8 @@
     }
   },
   "PDN_MACRO_CONNECTIONS": [
-  "DP8TRBlock_128x8 VPWR VGND vdd vss"
-],
+  "u_sram_.* VPWR VGND vdd vss"
+  ],
   "PDN_CONNECT_MACROS_TO_GRID": true,
   "PDN_ENABLE_GLOBAL_CONNECTIONS": true,
   "PDN_CFG": "dir::pdn_cfg.tcl",
