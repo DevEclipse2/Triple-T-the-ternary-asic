@@ -4,10 +4,10 @@ source $::env(SCRIPTS_DIR)/openroad/common/pdn_cfg.tcl
 define_pdn_grid \
     -macro \
     -instances { \
-        sram.esram_a.dp_sram \
-        sram.esram_b.dp_sram \
-        sram.esram_c.dp_sram \
-        sram.esram_d.dp_sram \
+        u_sram_ms0 \
+        u_sram_ms1 \
+        u_sram_ss0 \
+        u_sram_ss1 \
         } \
     -name sram_grid \
     -starts_with POWER \
