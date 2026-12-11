@@ -336,7 +336,8 @@ module chipset_bridge (
             // Parallel Bus Staging Write has priority (stalls bridge FSM 1 clock)
             if (bus_stg_we) begin
                 staging_buf[bus_stg_addr] <= bus_stg_wdata;
-            end else begin
+            end
+
                 case (bstate)
                     // ---------------------------------------------------------
                     // Wait for SPI 0 Boot Metadata (bypassed in Pure IF mode)
@@ -668,11 +669,10 @@ module chipset_bridge (
                                             sub_st       <= 2'd0;
                                             bstate       <= B_PIF_TX;
                                         end else begin
-                                            staging_buf[br_p0]  <= sb_rd_12t_data_a[23:8];
-                                            sb_wr_12t_data[7:0] <= sb_rd_12t_data_a[7:0];
-                                            stg_burst_cnt       <= 2'd1;
-                                            bstate              <= B_STG_BURST;
-                                            rx_to_stg           <= 1'b0;
+                                            sb_wr_12t_data <= sb_rd_12t_data_a;
+                                            stg_burst_cnt <= 2'd0; 
+                                            rx_to_stg <= 1'b0; 
+                                            bstate <= B_STG_BURST;
                                         end
                                     end
                                     default: bstate <= B_FETCH_WORD;
@@ -844,7 +844,7 @@ module chipset_bridge (
                         if (opi_done) begin
                             if (!opi_rd_to_reg) begin
                                 rx_to_stg          <= 1'b1;
-                                staging_buf[br_p2] <= opi_rdata[47:32];
+                                // staging_buf[br_p2] <= opi_rdata[47:32];
                                 stg_burst_cnt      <= 2'd1;
                                 bstate             <= B_STG_BURST;
                             end else begin
@@ -936,7 +936,6 @@ module chipset_bridge (
 
                     default: bstate <= B_WAIT_BOOT;
                 endcase
-            end
         end
     end
 

@@ -492,6 +492,6 @@ module tt_um_triple_t_devEclipse2 (
     output wire [15:0] multiplier_out_0
 );*/
 
-    wire _unused = &{ena, bin_addr_20b, opi_dqsm_out, opi_dqsm_oe, s1_mosi_oe, 1'b0};
+wire _unused = &{ena, opi_dqsm_out, opi_dqsm_oe, s1_mosi_oe, 1'b0}; 
 
 endmodule
