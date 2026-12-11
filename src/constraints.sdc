@@ -8,6 +8,7 @@ set all_ffs [get_cells -quiet -hierarchical -filter "ref_name =~ *dff*"]
 # Explicit whitelist of 12.5 MHz (core_ce) registers
 set core_ce_pats {
     *u_brains*
+    *harness_read*
     *psram_base_bin20*
     *alu_command* *tritwise_command* *tritshift_tritwise_command*
     *alu_t4_* *alu_t1_* *br_cmd_done*
