@@ -3,6 +3,49 @@ set_input_delay 2.0 -clock clk [get_ports {ui_in* uio_in* ena rst_n}]
 set_output_delay 2.0 -clock clk [all_outputs]
 set_false_path -from [get_ports rst_n]
 
+set sys_rst_ff {}
+set core_ce_ffs {}
+set steady_ctrl_src {}
+set core_ce_capture_ffs {}
+set clk_div2_pin {}
+
+foreach c $all_ffs {
+    set cname [get_full_name $c]
+    set q_pin [get_pins -quiet "$cname/Q"]
+    if {[llength $q_pin] == 0} { set q_pin [get_pins -quiet "$cname/QN"] }
+    if {[llength $q_pin] == 0} { continue }
+    set q_net [get_nets -quiet -of_objects $q_pin]
+    if {[llength $q_net] == 0} { continue }
+    set nname [get_full_name $q_net]
+
+    # Catch the top-level clk_div2 divider flop's Q pin
+    if {$nname == "clk_div2"} {
+        set clk_div2_pin $q_pin
+    }
+
+    if {[string match *sys_rst_n* $nname] || [string match *rst_sync* $nname]} {
+        lappend sys_rst_ff $c
+    }
+    if {[matches_any $nname $core_ce_pats]} {
+        lappend core_ce_ffs $c
+    } elseif {[matches_any $nname $steady_pats]} {
+        lappend steady_ctrl_src $c
+    }
+    if {[matches_any $nname $capture_pats]} {
+        lappend core_ce_capture_ffs $c
+    }
+}
+
+if {[llength $clk_div2_pin] > 0} {
+    create_generated_clock -name clk_div2 \
+        -source [get_ports clk] \
+        -divide_by 2 \
+        $clk_div2_pin
+    puts "CLK_DIV2 DEBUG: created generated clock on [get_full_name $clk_div2_pin]"
+} else {
+    puts "CLK_DIV2 WARNING: clk_div2 Q pin not found!"
+}
+
 set all_ffs [get_cells -quiet -hierarchical -filter "ref_name =~ *dff*"]
 
 # Explicit whitelist of 12.5 MHz (core_ce) registers

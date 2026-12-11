@@ -223,6 +223,7 @@ clock_addr_wall u_wall (
     wire [7:0] ms0i0, ms0i1, ms1i0, ms1i1, ss0i0, ss0i1, ss1i0, ss1i1;
     wire [7:0] ms0o0, ms0o1, ms1o0, ms1o1, ss0o0, ss0o1, ss1o0, ss1o1;
 
+    /*
     t3_harness u_harness (
         .clk     (clk_div2),
         .rst_n   (sys_rst_n),
@@ -251,6 +252,8 @@ clock_addr_wall u_wall (
         .ss1w0 (ss1w0), .ss1a0 (ss1a0), .ss1i0 (ss1i0), .ss1o0 (ss1o0),
         .ss1w1 (ss1w1), .ss1a1 (ss1a1), .ss1i1 (ss1i1), .ss1o1 (ss1o1)
     );
+
+    */
     //sram macros
     //2xdp, 1xsp
 
