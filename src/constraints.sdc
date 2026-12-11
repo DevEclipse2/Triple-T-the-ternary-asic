@@ -89,4 +89,3 @@ if {[llength $core_ce_capture_ffs] > 0} {
         set_multicycle_path 3 -hold  -from $steady_ctrl_src -to $core_ce_capture_ffs
     }
 }
-```[cite: 31]
