@@ -73,17 +73,15 @@ foreach c $all_ffs {
     }
 }
 
-if {[llength $clk_div2_pin] > 0} {
-    create_generated_clock -name clk_div2 \
-        -source [get_ports clk] \
-        -divide_by 2 \
-        $clk_div2_pin
-    puts "CLK_DIV2 DEBUG: created generated clock on [get_full_name $clk_div2_pin]"
-} else {
-    puts "CLK_DIV2 WARNING: clk_div2 Q pin not found!"
-}
-
-set_dont_touch_network [get_nets clk_div2]
+# if {[llength $clk_div2_pin] > 0} {
+#     create_generated_clock -name clk_div2 \
+#         -source [get_ports clk] \
+#         -divide_by 2 \
+#         $clk_div2_pin
+#     puts "CLK_DIV2 DEBUG: created generated clock on [get_full_name $clk_div2_pin]"
+# } else {
+#     puts "CLK_DIV2 WARNING: clk_div2 Q pin not found!"
+# }
 
 puts "MCP DEBUG: all_ffs=[llength $all_ffs], core_ce_ffs=[llength $core_ce_ffs], steady_ctrl_src=[llength $steady_ctrl_src], capture_ffs=[llength $core_ce_capture_ffs]"
 
