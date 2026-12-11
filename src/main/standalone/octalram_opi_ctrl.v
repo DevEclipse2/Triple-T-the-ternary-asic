@@ -155,7 +155,6 @@ module octalram_opi_ctrl #(
                             opi_sclk <= 1'b0;
                             if (ck_cnt == 5'd2) begin
                                 ck_cnt     <= 5'd0;
-                                opi_sio_oe <= 1'b0; // Release SIO during latency
                                 state      <= S_LATENCY;
                             end else begin
                                 ck_cnt <= ck_cnt + 5'd1;
@@ -171,6 +170,7 @@ module octalram_opi_ctrl #(
                     case (phase)
                         2'd0: begin
                             opi_sclk <= 1'b0;
+                            opi_sio_oe <= 1'b0; // Release SIO during latency
                             if (!rw_reg && (ck_cnt == wait_cycles - 5'd1)) begin
                                 opi_dqsm_oe  <= 1'b1;
                                 opi_dqsm_out <= 1'b0; // Unmasked write preamble
