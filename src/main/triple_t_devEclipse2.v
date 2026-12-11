@@ -174,6 +174,7 @@ wire [7:0]  sb_rd_4t_data;
 
 wire core_ce_brain;
 wire core_ce_bridge;
+wire sclk_phase;
 
 clock_addr_wall u_wall (
     .clk              (clk),
@@ -183,7 +184,7 @@ clock_addr_wall u_wall (
     .ui5_raw          (ui_in[5]),
     .sys_rst_n        (sys_rst_n),
     .clk_div4         (clk_div4),
-    .pure_if_mode     (1'b0),
+    .pure_if_mode     (ui0_sync),
     .host_hsk_sync    (host_hsk_sync),
     .bus_rdy_sync     (bus_rdy_sync),
     .bus_rdy_rise     (bus_rdy_rise),
@@ -195,7 +196,8 @@ clock_addr_wall u_wall (
     .psram_addr_24b   (psram_addr_24b),
     .flash_addr_24b   (flash_addr_24b),
     .core_ce_brains(core_ce_brain),
-    .core_ce_bridge(core_ce_bridge)
+    .core_ce_bridge(core_ce_bridge),
+    .sclk_phase (sclk_phase)
 );
 
 // Synchronous 25 MHz half-clock for t3_harness
@@ -205,7 +207,7 @@ clock_addr_wall u_wall (
         else            clk_div2 <= ~clk_div2;
     end
 
-    wire imux_sel = ui_in[0]; //active means select his not mine
+    wire imux_sel = ui0_sync; //active means select his not mine
     wire [7:0] t3_uo_out, t3_uio_out, t3_uio_oe;
     wire [7:0] spud_uo_out, spud_uio_out, spud_uio_oe;
     assign uo_out  = imux_sel ? spud_uo_out : t3_uo_out;
@@ -224,6 +226,8 @@ clock_addr_wall u_wall (
     wire [7:0] ms0o0, ms0o1, ms1o0, ms1o1, ss0o0, ss0o1, ss1o0, ss1o1;
 
     /*
+
+    temporarily disabled
     t3_harness u_harness (
         .clk     (clk_div2),
         .rst_n   (sys_rst_n),
@@ -280,7 +284,7 @@ clock_addr_wall u_wall (
     //uses additional commands to switch intake to here and switch back out
 
     //chipset bridge stuffs
-    wire [5:0]  t3_data_addr;    // 0..63 (64 x 12-trit words across ms0 + ms1)
+    wire [6:0]  t3_data_addr;    // 0..63 (64 x 12-trit words across ms0 + ms1)
     wire        t3_data_we;      // Active-high write enable from chipset_bridge
     wire [23:0] t3_data_wdata;   // 12-trit write data
 
@@ -289,6 +293,7 @@ clock_addr_wall u_wall (
     wire [15:0] t3_code_wdata;   // 16-bit instruction write data
 
 
+    wire periph_rst_n = sys_rst_n && !ui0_sync;
     //data bank 0
 
     // Readout muxes (connect to chipset_bridge)
@@ -373,7 +378,7 @@ clock_addr_wall u_wall (
 
     octalram_opi_ctrl u_opi (
         .clk          (clk),
-        .rst_n        (sys_rst_n),
+        .rst_n        (periph_rst_n),
         .req          (opi_req),
         .rw           (opi_rw),
         .short_2b     (opi_short_2b),
@@ -400,7 +405,7 @@ clock_addr_wall u_wall (
 
     spi0_flash_ctrl u_flash (
         .clk         (clk),
-        .rst_n       (sys_rst_n),
+        .rst_n       (periph_rst_n),
         .enable      (~ui0_sync),
         .jump_req    (flash_jump_req),
         .jump_addr   (flash_jump_addr),
@@ -434,7 +439,7 @@ clock_addr_wall u_wall (
 
     serial_io_engine u_sio (
         .clk           (clk),
-        .rst_n         (sys_rst_n),
+        .rst_n         (periph_rst_n),
         .q0_latch_en   (q0_latch_en), .q0_latch_data (q0_latch_data), .q0_latch_nibs (q0_latch_nibs),
         .q0_tx_start   (q0_tx_start), .q0_rx_start   (q0_rx_start),   .q0_clr_rdy    (q0_clr_rdy),
         .q0_busy       (q0_busy),     .q0_ready      (q0_ready),      .q0_rx_data    (q0_rx_data),
@@ -446,7 +451,8 @@ clock_addr_wall u_wall (
         .s1_latch_en   (s1_latch_en), .s1_latch_data (s1_latch_data), .s1_latch_bits (s1_latch_bits),
         .s1_tx_start   (s1_tx_start), .s1_rx_start   (s1_rx_start),   .s1_clr_rdy    (s1_clr_rdy),
         .s1_busy       (s1_busy),     .s1_ready      (s1_ready),      .s1_rx_data    (s1_rx_data),
-        .s1_sclk       (s1_sclk),     .s1_mosi       (s1_mosi),       .s1_mosi_oe    (s1_mosi_oe), .s1_miso (s1_miso)
+        .s1_sclk       (s1_sclk),     .s1_mosi       (s1_mosi),       .s1_mosi_oe    (s1_mosi_oe), .s1_miso (s1_miso),
+        .sclk_phase (sclk_phase)
     );
 
    
@@ -459,8 +465,8 @@ clock_addr_wall u_wall (
 
     pin_gpio_mux u_pinmux (
         .clk           (clk),
-        .rst_n         (sys_rst_n),
-        .pure_if_mode  (1'b0),
+        .rst_n         (periph_rst_n),
+        .pure_if_mode  (ui0_sync),
         .clk_div4      (clk_div4),
         .bus_rdy_sync  (bus_rdy_sync),
         .bus_rdy_rise  (bus_rdy_rise),
@@ -581,7 +587,8 @@ clock_addr_wall u_wall (
         .s1_latch_en       (s1_latch_en), .s1_latch_data (s1_latch_data), .s1_latch_bits (s1_latch_bits),
         .s1_tx_start       (s1_tx_start), .s1_rx_start   (s1_rx_start),   .s1_clr_rdy    (s1_clr_rdy),
         .s1_busy           (s1_busy),     .s1_ready      (s1_ready),      .s1_rx_data    (s1_rx_data),
-        .alt_bank          (cmd_bank)
+        .alt_bank          (cmd_bank),
+        .bin_addr_20b (bin_addr_20b)
     );
 
     //rejoyce it passed
@@ -650,6 +657,6 @@ clock_addr_wall u_wall (
         .multiplier_out_0   (alu_multiply_o)
     );
 
-    wire _unused = &{ena, host_hsk_sync, bin_addr_20b, opi_dqsm_out, opi_dqsm_oe, s1_mosi_oe, 1'b0};
+    wire _unused = &{ena, host_hsk_sync, opi_dqsm_out, opi_dqsm_oe, s1_mosi_oe, 1'b0};
 
 endmodule
