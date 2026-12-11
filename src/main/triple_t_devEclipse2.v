@@ -225,6 +225,29 @@ clock_addr_wall u_wall (
     wire [7:0] ms0i0, ms0i1, ms1i0, ms1i1, ss0i0, ss0i1, ss1i0, ss1i1;
     wire [7:0] ms0o0, ms0o1, ms1o0, ms1o1, ss0o0, ss0o1, ss1o0, ss1o1;
 
+
+    // -------------------------------------------------------------------------
+    // Temporary Stubs While u_harness Is Commented Out
+    // (Comment this entire block back out when re-enabling u_harness)
+    // -------------------------------------------------------------------------
+    assign spud_uo_out  = 8'h00;
+    assign spud_uio_out = 8'h00;
+    assign spud_uio_oe  = 8'h00;
+
+    assign spud_A       = 8'h00;
+    assign spud_B       = 8'h00;
+    assign spudx_update = 1'b0;
+
+    assign ms0w0 = 1'b0; assign ms0a0 = 7'd0; assign ms0i0 = 8'h00;
+    assign ms0w1 = 1'b0; assign ms0a1 = 7'd0; assign ms0i1 = 8'h00;
+    assign ms1w0 = 1'b0; assign ms1a0 = 7'd0; assign ms1i0 = 8'h00;
+    assign ms1w1 = 1'b0; assign ms1a1 = 7'd0; assign ms1i1 = 8'h00;
+
+    assign ss0w0 = 1'b0; assign ss0a0 = 7'd0; assign ss0i0 = 8'h00;
+    assign ss0w1 = 1'b0; assign ss0a1 = 7'd0; assign ss0i1 = 8'h00;
+    assign ss1w0 = 1'b0; assign ss1a0 = 7'd0; assign ss1i0 = 8'h00;
+    assign ss1w1 = 1'b0; assign ss1a1 = 7'd0; assign ss1i1 = 8'h00;
+
     /*
 
     temporarily disabled
@@ -658,5 +681,10 @@ clock_addr_wall u_wall (
     );
 
     wire _unused = &{ena, host_hsk_sync, opi_dqsm_out, opi_dqsm_oe, s1_mosi_oe, 1'b0};
-
+    wire _unused_harness_stub = &{
+        harness_read, t3_update,
+        ms0o0, ms0o1, ms1o0, ms1o1,
+        ss0o0, ss0o1, ss1o0, ss1o1,
+        1'b0
+    };
 endmodule
