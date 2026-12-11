@@ -14,10 +14,11 @@ set core_ce_pats {
 }
 
 # 50 MHz bridge/flash registers that hold steady across core_ce when feeding u_brains / u_wall
-# 50 MHz bridge/flash registers that hold steady across core_ce when feeding u_brains / u_wall
 set steady_pats {
-    *br_cmd\[* *br_p0* *br_p1* *br_p2* *cmd_bank* *alt_bank*
-    *meta_stride* *intake_src* *opi_use_direct*
+    *br_cmd* *br_p0* *br_p1* *br_p2* *cmd_bank* *alt_bank*
+    *sb_wr_* *sb_pc_* *sub_st* *meta_stride*
+    *u_bridge.bstate* *u_bridge.pif_byte_cnt*
+    *intake_src* *opi_use_direct*
 }
 
 # 50 MHz registers that capture slow u_brains / u_wall combinational outputs on core_ce
@@ -78,17 +79,14 @@ if {[llength $steady_ctrl_src] > 0 && [llength $core_ce_ffs] > 0} {
     set_multicycle_path 4 -setup -from $steady_ctrl_src -to $core_ce_ffs
     set_multicycle_path 3 -hold  -from $steady_ctrl_src -to $core_ce_ffs
 }
-set slow_comb_nets [get_nets -quiet -hierarchical {
-    *sb_rd_12t_data_a* *sb_rd_4t_data* *sb_rd_1t_data*
-    *bin_addr_20b* *psram_addr_24b* *flash_addr_24b*
-}]
 if {[llength $core_ce_capture_ffs] > 0} {
     if {[llength $core_ce_ffs] > 0} {
         set_multicycle_path 4 -setup -from $core_ce_ffs -to $core_ce_capture_ffs
         set_multicycle_path 3 -hold  -from $core_ce_ffs -to $core_ce_capture_ffs
     }
-    if {[llength $steady_ctrl_src] > 0 && [llength $slow_comb_nets] > 0} {
-        set_multicycle_path 4 -setup -from $steady_ctrl_src -through $slow_comb_nets -to $core_ce_capture_ffs
-        set_multicycle_path 3 -hold  -from $steady_ctrl_src -through $slow_comb_nets -to $core_ce_capture_ffs
+    if {[llength $steady_ctrl_src] > 0} {
+        set_multicycle_path 4 -setup -from $steady_ctrl_src -to $core_ce_capture_ffs
+        set_multicycle_path 3 -hold  -from $steady_ctrl_src -to $core_ce_capture_ffs
     }
 }
+```[cite: 31]
