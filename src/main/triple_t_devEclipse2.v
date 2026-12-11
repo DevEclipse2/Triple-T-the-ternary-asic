@@ -183,7 +183,7 @@ clock_addr_wall u_wall (
     .ui5_raw          (ui_in[5]),
     .sys_rst_n        (sys_rst_n),
     .clk_div4         (clk_div4),
-    .pure_if_mode     (pure_if_mode),
+    .pure_if_mode     (1'b0),
     .host_hsk_sync    (host_hsk_sync),
     .bus_rdy_sync     (bus_rdy_sync),
     .bus_rdy_rise     (bus_rdy_rise),
