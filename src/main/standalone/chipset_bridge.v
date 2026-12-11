@@ -29,6 +29,7 @@ module chipset_bridge (
 
     // Address Wall Interface (clock_addr_wall)
     output reg         latch_psram_base, // 1-param 1100
+    input wire  [19:0] bin_addr_20b,
     input  wire [23:0] psram_addr_24b,
     input  wire [23:0] flash_addr_24b,
 
@@ -131,7 +132,7 @@ module chipset_bridge (
     assign s1_latch_bits = s1_latch_16b ? 5'd16 : 5'd4;
 
     assign flash_jump_addr = flash_addr_24b;
-    assign opi_addr        = psram_addr_24b;
+    reg burst_from_opi;
 
     localparam [2:0]
         DEV_SPI1    = 3'd0,
@@ -192,21 +193,41 @@ module chipset_bridge (
     reg [1:0]  sub_st;        // Byte / handshake / burst read sub-state
     reg [1:0]  imm_target;    // 0=12t reg, 1=qspi0 16b, 2=qspi1 16b
     reg [3:0]  wait_sel;
-    reg        rx_to_stg;
     reg        opi_rd_to_reg; // 0 = save to staging_buf, 1 = write to brains reg[p1], reg[p2]
     reg [3:0]  ref_cnt;
     reg [2:0]  pif_byte_cnt;  // 0..5 for Pure IF 6-byte TX
     reg [1:0]  stg_burst_cnt;
 
     // Catch bridge opcodes before they hit the brains
-    wire is_bridge_op = !alt_bank && (
+    reg [2:0] skip_cnt;
+    reg [2:0] rx_to_stg;         // [0]=SPI1, [1]=QSPI0, [2]=QSPI1 (supports parallel non-blocking RX)
+    reg [3:0] rx_stg_addr_s1, rx_stg_addr_q0, rx_stg_addr_q1;
+    reg [3:0] stg_dest_addr;     // Staging destination for OSPI->staging burst
+    reg       opi_use_direct;    // 1 = {4'd0, bin_addr_20b}, 0 = psram_addr_24b
+    reg       pc_inc_to_decode;  // Distinguishes B_FETCH_WORD vs B_FETCH_IMM return from B_WAIT_CE
+
+    assign opi_addr = opi_use_direct ? {4'd0, bin_addr_20b} : psram_addr_24b;
+
+    wire is_alt_bridge = alt_bank && (
+        br_cmd == 4'b1100 || br_cmd == 4'b1101 || br_cmd == 4'b1110 || br_cmd == 4'b1111
+    );
+
+    wire is_bridge_op = is_alt_bridge || (!alt_bank && (
         (br_cmd == 4'b0000 && (br_p0 == 4'b0100 || br_p0 == 4'b1001 || br_p0 == 4'b1110 || br_p0 == 4'b1111)) ||
         (br_cmd == 4'b0001 && (br_p0 == 4'b0100 || br_p0 == 4'b1001 || br_p0 == 4'b1010 ||
                                br_p0 == 4'b1011 || br_p0 == 4'b1100 || br_p0 == 4'b1101 ||
                                br_p0 == 4'b1110 || br_p0 == 4'b1111)) ||
         (br_cmd == 4'b0010 && (br_p0 == 4'b1000 || br_p0 == 4'b1001 || br_p0 == 4'b1010 ||
                                br_p0 == 4'b1011)) ||
-        (br_cmd == 4'b0111 || br_cmd == 4'b1101 || br_cmd == 4'b1110 || br_cmd == 4'b1111));
+        (br_cmd == 4'b0111 || br_cmd == 4'b1101 || br_cmd == 4'b1110 || br_cmd == 4'b1111)));
+
+    // Shared serial RX mux for B_FETCH_IMM (SPI1 / QSPI0 / QSPI1)
+    wire        sio_imm_busy  = (intake_src == DEV_SPI1) ? s1_busy    :
+                                (intake_src == DEV_QSPI0) ? q0_busy   : q1_busy;
+    wire        sio_imm_ready = (intake_src == DEV_SPI1) ? s1_ready   :
+                                (intake_src == DEV_QSPI0) ? q0_ready  : q1_ready;
+    wire [15:0] sio_imm_rdata = (intake_src == DEV_SPI1) ? s1_rx_data :
+                                (intake_src == DEV_QSPI0) ? q0_rx_data: q1_rx_data;
 
     // Single Shared Staging Buffer Read Port (1x 16:1 MUX instead of 3x)
     reg [3:0] stg_raddr;
@@ -215,11 +236,13 @@ module chipset_bridge (
         case (bstate)
             B_FETCH_WORD: stg_raddr = stg_idx;
             B_DECODE: begin
-                if (br_cmd == 4'b0010 && br_p0 == 4'b1000)
+                if (alt_bank && br_cmd == 4'b1101)
+                    stg_raddr = br_p1 + {2'b00, sub_st};
+                else if (!alt_bank && br_cmd == 4'b0010 && br_p0 == 4'b1000)
                     stg_raddr = br_p2;
-                else if (br_cmd == 4'b0010 && br_p0 == 4'b1001)
+                else if (!alt_bank && br_cmd == 4'b0010 && br_p0 == 4'b1001)
                     stg_raddr = br_p2 + {2'b00, sub_st};
-                else if (br_cmd == 4'b1101)
+                else if (!alt_bank && br_cmd == 4'b1101)
                     stg_raddr = br_p0 + {2'b00, sub_st};
             end
             B_FETCH_IMM: stg_raddr = stg_idx + {2'b00, sub_st};
@@ -237,33 +260,47 @@ module chipset_bridge (
         sb_rd_1t_addr     = 3'd0;
         sb_rd_1t_use_mask = 1'b0;
 
-        case (br_cmd)
-            4'b0000: if (br_p0 == 4'b0100) sb_rd_12t_addr_a = 4'd0; // Pop reg0_stack_pc
-            4'b0001: sb_rd_12t_addr_a = br_p1;
-            4'b0010: begin
-                sb_rd_12t_addr_a = br_p2;
-                sb_rd_4t_addr    = (br_p0 == 4'b1001) ? br_p1[3:1] : br_p2[3:1];
-                sb_rd_1t_addr    = br_p2[3:1];
-            end
-            4'b0111: begin
-                sb_rd_1t_addr     = br_p0[3:1];
-                sb_rd_1t_use_mask = br_p0[0];
-                sb_rd_12t_addr_a  = (sb_rd_1t_data == 2'b00) ? br_p2 : br_p1;
-            end
-            4'b1110: begin
-                sb_rd_4t_addr    = br_p0[3:1];
-                sb_rd_12t_addr_a = (sub_st == 2'd0) ? br_p1 : br_p2;
-            end
-            4'b1111: begin
-                if (bstate == B_STG_BURST)
+        if ((bstate == B_FETCH_WORD || bstate == B_FETCH_IMM) && intake_src == DEV_OSPI) begin
+            sb_rd_12t_addr_a = 4'd5; // PC for DEV_OSPI streaming
+        end else begin
+            case (br_cmd)
+                4'b0000: if (br_p0 == 4'b0100) sb_rd_12t_addr_a = 4'd0;
+                4'b0001: sb_rd_12t_addr_a = br_p1;
+                4'b0010: begin
                     sb_rd_12t_addr_a = br_p2;
-                else if (bstate == B_PIF_TX)
-                    sb_rd_12t_addr_a = (pif_byte_cnt < 3'd3) ? br_p1 : br_p2;
-                else
-                    sb_rd_12t_addr_a = br_p1;
-            end
-            default: ;
-        endcase
+                    sb_rd_4t_addr    = (br_p0 == 4'b1001) ? br_p1[3:1] : br_p2[3:1];
+                    sb_rd_1t_addr    = br_p2[3:1];
+                end
+                4'b0111: begin
+                    sb_rd_1t_addr     = br_p0[3:1];
+                    sb_rd_1t_use_mask = br_p0[0];
+                    sb_rd_12t_addr_a  = (sb_rd_1t_data == 2'b00) ? br_p2 : br_p1;
+                end
+                4'b1100: if (alt_bank) sb_rd_1t_addr = br_p0[3:1];
+                4'b1101: if (alt_bank) sb_rd_12t_addr_a = br_p0;
+                4'b1110: begin
+                    if (alt_bank) begin
+                        sb_rd_12t_addr_a = br_p0;
+                    end else begin
+                        sb_rd_4t_addr    = br_p0[3:1];
+                        sb_rd_12t_addr_a = (sub_st < 2'd2) ? br_p1 : br_p2;
+                    end
+                end
+                4'b1111: begin
+                    if (alt_bank) begin
+                        sb_rd_12t_addr_a = (sub_st <= 2'd1) ? br_p1 :
+                                           (sub_st == 2'd2) ? br_p2 : br_p0;
+                    end else if (bstate == B_STG_BURST) begin
+                        sb_rd_12t_addr_a = br_p2;
+                    end else if (bstate == B_PIF_TX) begin
+                        sb_rd_12t_addr_a = (pif_byte_cnt < 3'd3) ? br_p1 : br_p2;
+                    end else begin
+                        sb_rd_12t_addr_a = br_p1;
+                    end
+                end
+                default: ;
+            endcase
+        end
     end
 
     // Synchronous Reset Main FSM
@@ -278,7 +315,15 @@ module chipset_bridge (
             sub_st           <= 2'd0;
             imm_target       <= 2'd0;
             wait_sel         <= 4'd0;
-            rx_to_stg        <= 1'b0;
+            rx_to_stg        <= 3'b000;
+            skip_cnt         <= 3'd0;
+            rx_stg_addr_s1   <= 4'd0;
+            rx_stg_addr_q0   <= 4'd0;
+            rx_stg_addr_q1   <= 4'd0;
+            stg_dest_addr    <= 4'd0;
+            opi_use_direct   <= 1'b0;
+            pc_inc_to_decode <= 1'b0;
+            burst_from_opi   <= 1'b0;
             opi_rd_to_reg    <= 1'b0;
             ref_cnt          <= 4'd0;
             pif_byte_cnt     <= 3'd0;
@@ -396,7 +441,7 @@ module chipset_bridge (
                                         bstate <= B_DECODE;
                                     end else begin
                                         {br_cmd, br_p0, br_p1, br_p2} <= stg_rdata;
-                                        if (stg_rdata[15:12] == 4'b0000)
+                                        if (stg_rdata[15:12] == 4'b0000 && stg_rdata[7:0] != 8'h00)
                                             stg_lo_pending <= 1'b1;
                                         else
                                             stg_idx <= stg_idx + 4'd1;
@@ -443,14 +488,20 @@ module chipset_bridge (
                                     end
                                 end
 
+                                // DEV_OSPI: 1 core_ce settle before launching direct-PC read
                                 DEV_OSPI: begin
-                                    if (sub_st == 2'd0 && !opi_status[0] && core_ce) begin
+                                    opi_use_direct <= 1'b1;
+                                    if (sub_st == 2'd0) begin
+                                        if (core_ce) sub_st <= 2'd1;
+                                    end else if (sub_st == 2'd1 && !opi_status[0] && core_ce) begin
                                         opi_req <= 1'b1; opi_rw <= 1'b1; opi_short_2b <= 1'b1;
-                                        sub_st <= 2'd1;
-                                    end else if (sub_st == 2'd1 && opi_done) begin
+                                        sub_st  <= 2'd2;
+                                    end else if (sub_st == 2'd2 && opi_done) begin
                                         {br_cmd, br_p0, br_p1, br_p2} <= opi_rdata[15:0];
-                                        sb_pc_inc <= 1'b1;
-                                        sub_st <= 2'd0; bstate <= B_WAIT_CE;
+                                        sb_pc_inc        <= 1'b1;
+                                        pc_inc_to_decode <= 1'b1;
+                                        sub_st           <= 2'd0;
+                                        bstate           <= B_WAIT_CE;
                                     end
                                 end
 
@@ -466,55 +517,189 @@ module chipset_bridge (
                     // ---------------------------------------------------------
                     // Decode: Intercept Chipset Ops or Dispatch to Brains
                     // ---------------------------------------------------------
+                    // ---------------------------------------------------------
+                    // Decode: Skip, Intercept Chipset/Alt Ops, or Dispatch to Brains
+                    // ---------------------------------------------------------
                     B_DECODE: begin
-                        if (!is_bridge_op) begin
+                        if (skip_cnt != 3'd0) begin
+                            skip_cnt <= skip_cnt - 3'd1;
+                            alt_bank <= 1'b0;
+                            sub_st   <= 2'd0;
+                            bstate   <= B_FETCH_WORD;
+                        end else if (!is_bridge_op) begin
                             if (core_ce) begin
                                 br_cmd_valid <= 1'b1;
                                 bstate       <= B_WAIT_BRAINS;
                             end
+                        end else if (is_alt_bridge) begin
+                            // === ALT-BANK BRIDGE OPS (preceded by 0-param 1111) ===
+                            case (br_cmd)
+                                // Alt 1100: Conditional Skip
+                                // p0 = {addr_1t[2:0], skip_cnt[2]}, p1 = {skip_cnt[1:0], cmp_imm[1:0]}
+                                4'b1100: if (core_ce) begin
+                                    if (sub_st == 2'd0) begin
+                                        sub_st <= 2'd1;
+                                    end else begin
+                                        if ((br_p1[1:0] == 2'b11 && sb_rd_1t_data != 2'b10) ||
+                                            (br_p1[1:0] == sb_rd_1t_data))
+                                            skip_cnt <= {br_p0[0], br_p1[3:2]};
+                                        sub_st   <= 2'd0;
+                                        alt_bank <= 1'b0;
+                                        bstate   <= B_FETCH_WORD;
+                                    end
+                                end
+
+                                // Alt 1101: Direct 12t-addr (reg[p0]) OSPI <-> Staging[p1]
+                                // p2[0]: 1=Read, 0=Write; p2[1]: 0=6B (3 entries), 1=2B (1 entry)
+                                4'b1101: begin
+                                    opi_use_direct <= 1'b1;
+                                    if (br_p2[0]) begin // Read
+                                        if (sub_st == 2'd0) begin
+                                            if (core_ce) sub_st <= 2'd1;
+                                        end else if (core_ce && !opi_status[0]) begin
+                                            opi_req       <= 1'b1;
+                                            opi_rw        <= 1'b1;
+                                            opi_short_2b  <= br_p2[1];
+                                            opi_rd_to_reg <= 1'b0;
+                                            stg_dest_addr <= br_p1;
+                                            sub_st        <= 2'd0;
+                                            bstate        <= B_OPI_RD_WAIT;
+                                        end
+                                    end else begin      // Write
+                                        if (sub_st == 2'd0) begin
+                                            opi_wdata[47:32] <= stg_rdata;
+                                            sub_st           <= br_p2[1] ? 2'd3 : 2'd1;
+                                        end else if (sub_st == 2'd1) begin
+                                            opi_wdata[31:16] <= stg_rdata;
+                                            sub_st           <= 2'd2;
+                                        end else if (sub_st == 2'd2) begin
+                                            opi_wdata[15:0] <= stg_rdata;
+                                            sub_st          <= 2'd3;
+                                        end else if (opi_req) begin
+                                            // Hold 1 cycle so u_opi latches direct addr before alt_bank clears
+                                            sub_st   <= 2'd0;
+                                            alt_bank <= 1'b0;
+                                            bstate   <= B_FETCH_WORD;
+                                        end else if (core_ce && !opi_status[0]) begin
+                                            opi_req      <= 1'b1;
+                                            opi_rw       <= 1'b0;
+                                            opi_short_2b <= br_p2[1];
+                                        end
+                                    end
+                                end
+
+                                // Alt 1110: Direct 12t-addr (reg[p0]) OSPI 6B Read -> reg[p1], reg[p2]
+                                4'b1110: begin
+                                    opi_use_direct <= 1'b1;
+                                    if (sub_st == 2'd0) begin
+                                        if (core_ce) sub_st <= 2'd1;
+                                    end else if (core_ce && !opi_status[0]) begin
+                                        opi_req       <= 1'b1;
+                                        opi_rw        <= 1'b1;
+                                        opi_short_2b  <= 1'b0;
+                                        opi_rd_to_reg <= 1'b1;
+                                        sub_st        <= 2'd0;
+                                        bstate        <= B_OPI_RD_WAIT;
+                                    end
+                                end
+
+                                // Alt 1111: Direct 12t-addr (reg[p0]) OSPI 6B Write <- reg[p1], reg[p2]
+                                4'b1111: begin
+                                    opi_use_direct <= 1'b1;
+                                    if (opi_req) begin
+                                        sub_st   <= 2'd0;
+                                        alt_bank <= 1'b0;
+                                        bstate   <= B_FETCH_WORD;
+                                    end else if (core_ce) begin
+                                        case (sub_st)
+                                            2'd0: sub_st <= 2'd1; // Settle reg[p1]
+                                            2'd1: begin
+                                                opi_wdata[47:24] <= (br_p1 == 4'd15) ? 24'hAAAAAA : sb_rd_12t_data_a;
+                                                sub_st           <= 2'd2; // Switch read to reg[p2]
+                                            end
+                                            2'd2: begin
+                                                opi_wdata[23:0] <= (br_p2 == 4'd15) ? 24'hAAAAAA :
+                                                                   {sb_rd_12t_data_a[7:0], sb_rd_12t_data_a[23:8]};
+                                                sub_st          <= 2'd3; // Switch read to addr reg[p0]
+                                            end
+                                            2'd3: if (!opi_status[0]) begin
+                                                opi_req      <= 1'b1;
+                                                opi_rw       <= 1'b0;
+                                                opi_short_2b <= 1'b0;
+                                            end
+                                        endcase
+                                    end
+                                end
+
+                                default: begin
+                                    alt_bank <= 1'b0;
+                                    sub_st   <= 2'd0;
+                                    bstate   <= B_FETCH_WORD;
+                                end
+                            endcase
                         end else begin
-                            // === 0-PARAM ===
+                            // === BANK-0: 0-PARAM ===
                             if (br_cmd == 4'b0000) begin
                                 case (br_p0)
                                     4'b0100: begin // End chipset work (pop reg0 -> PC)
-                                        if (core_ce) begin
+                                        if (sub_st == 2'd0) begin
+                                            if (core_ce) sub_st <= 2'd1;
+                                        end else if (core_ce && (saved_intake_src != DEV_FLASH || !flash_busy)) begin
                                             sb_pc_pop      <= 1'b1;
                                             intake_src     <= saved_intake_src;
                                             stg_lo_pending <= 1'b0;
                                             if (saved_intake_src == DEV_FLASH)
                                                 flash_jump_req <= 1'b1;
+                                            sub_st <= 2'd0;
                                             bstate <= B_WAIT_CE;
                                         end
                                     end
-                                    4'b1001: begin wait_sel <= 4'b0110; rx_to_stg <= 1'b0; bstate <= B_WAIT_DEV; end
+                                    4'b1001: begin wait_sel <= 4'b0110; bstate <= B_WAIT_DEV; end
                                     4'b1110: begin ref_cnt <= 4'd8; bstate <= B_OPI_REFRESH; end
-                                    4'b1111: begin
-                                        alt_bank <= 1'b1;
-                                        bstate   <= B_FETCH_WORD;
-                                    end
+                                    4'b1111: begin alt_bank <= 1'b1; bstate <= B_FETCH_WORD; end
                                     default: bstate <= B_FETCH_WORD;
                                 endcase
 
-                            // === 1-PARAM ===
+                            // === BANK-0: 1-PARAM ===
                             end else if (br_cmd == 4'b0001) begin
                                 case (br_p0)
-                                    4'b0100: begin intake_src <= br_p1[2:0]; stg_lo_pending <= 1'b0; sub_st <= 2'd0; bstate <= B_FETCH_WORD; end
-                                    4'b1001: begin imm_target <= 2'd0; sub_st <= 2'd0; bstate <= B_FETCH_IMM; pif_byte_cnt <= 3'd0; end
-                                    4'b1010: if (core_ce) begin // SPI 0 stream from 12t reg[p1]
-                                        flash_jump_req <= 1'b1;
-                                        bstate         <= B_WAIT_CE;
+                                    4'b0100: begin
+                                        intake_src     <= br_p1[2:0];
+                                        stg_lo_pending <= 1'b0;
+                                        sub_st         <= 2'd0;
+                                        bstate         <= B_FETCH_WORD;
                                     end
-                                    4'b1011: begin
+                                    4'b1001: begin
+                                        imm_target   <= 2'd0;
+                                        sub_st       <= 2'd0;
+                                        pif_byte_cnt <= 3'd0;
+                                        bstate       <= B_FETCH_IMM;
+                                    end
+                                    4'b1010: begin // SPI 0 stream from 12t reg[p1]
+                                        if (sub_st == 2'd0) begin
+                                            if (core_ce) sub_st <= 2'd1;
+                                        end else if (core_ce && !flash_busy) begin
+                                            flash_jump_req <= 1'b1;
+                                            sub_st         <= 2'd0;
+                                            bstate         <= B_WAIT_CE;
+                                        end
+                                    end
+                                    4'b1011: begin // Wait idle/ready or TX (preserve per-channel rx_to_stg)
                                         case (br_p1)
                                             4'b1010, 4'b1011: begin s1_tx_start <= 1'b1; bstate <= B_FETCH_WORD; end
                                             4'b1100, 4'b1101: begin q0_tx_start <= 1'b1; bstate <= B_FETCH_WORD; end
                                             4'b1110, 4'b1111: begin q1_tx_start <= 1'b1; bstate <= B_FETCH_WORD; end
-                                            default: begin wait_sel <= br_p1; rx_to_stg <= 1'b0; bstate <= B_WAIT_DEV; end
+                                            default: begin wait_sel <= br_p1; bstate <= B_WAIT_DEV; end
                                         endcase
                                     end
-                                    4'b1100: if (core_ce) begin // Latch 12t reg[p1] as PSRAM base (on core_ce)
-                                        latch_psram_base <= 1'b1;
-                                        bstate           <= B_WAIT_CE;
+                                    4'b1100: begin // Latch 12t reg[p1] as PSRAM base (on core_ce)
+                                        if (sub_st == 2'd0) begin
+                                            if (core_ce) sub_st <= 2'd1;
+                                        end else if (core_ce) begin
+                                            latch_psram_base <= 1'b1;
+                                            sub_st           <= 2'd0;
+                                            bstate           <= B_WAIT_CE;
+                                        end
                                     end
                                     4'b1101: begin // Execute staging buffer from index p1
                                         saved_intake_src <= intake_src;
@@ -528,29 +713,61 @@ module chipset_bridge (
                                         mode_set_val <= br_p1;
                                         bstate       <= B_FETCH_WORD;
                                     end
-                                    4'b1111: if (core_ce) begin // Begin chipset work: push PC -> reg0, jump reg[p1]
-                                        saved_intake_src <= intake_src;
-                                        sb_pc_push_jump  <= 1'b1;
-                                        sb_wr_12t_data   <= sb_rd_12t_data_a;
-                                        if (intake_src == DEV_FLASH)
-                                            flash_jump_req <= 1'b1;
-                                        bstate <= B_WAIT_CE;
+                                    4'b1111: begin // Begin chipset work: push PC -> reg0, jump reg[p1]
+                                        if (sub_st == 2'd0) begin
+                                            if (core_ce) sub_st <= 2'd1;
+                                        end else if (core_ce && (intake_src != DEV_FLASH || !flash_busy)) begin
+                                            saved_intake_src <= intake_src;
+                                            sb_pc_push_jump  <= 1'b1;
+                                            sb_wr_12t_data   <= sb_rd_12t_data_a;
+                                            if (intake_src == DEV_FLASH)
+                                                flash_jump_req <= 1'b1;
+                                            sub_st <= 2'd0;
+                                            bstate <= B_WAIT_CE;
+                                        end
                                     end
                                     default: bstate <= B_FETCH_WORD;
                                 endcase
 
-                            // === 2-PARAM ===
+                            // === BANK-0: 2-PARAM ===
                             end else if (br_cmd == 4'b0010) begin
                                 case (br_p0)
                                     4'b1000: begin // IO Protocols
                                         case (br_p1)
-                                            4'b0000: if (core_ce) begin q0_latch_en <= 1'b1; io_latch_data <= {t12_to_b12(sb_rd_12t_data_a), 4'd0}; q_latch_nibs <= 3'd3; bstate <= B_FETCH_WORD; end
-                                            4'b0001: if (core_ce) begin q1_latch_en <= 1'b1; io_latch_data <= {t12_to_b12(sb_rd_12t_data_a), 4'd0}; q_latch_nibs <= 3'd3; bstate <= B_FETCH_WORD; end
-                                            4'b0010: begin imm_target <= 2'd1; sub_st <= 2'd0; bstate <= B_FETCH_IMM; pif_byte_cnt <= 3'd0; end
-                                            4'b0011: begin imm_target <= 2'd2; sub_st <= 2'd0; bstate <= B_FETCH_IMM; pif_byte_cnt <= 3'd0; end
+                                            4'b0000: if (core_ce) begin
+                                                if (sub_st == 2'd0) sub_st <= 2'd1;
+                                                else begin
+                                                    q0_latch_en   <= 1'b1;
+                                                    io_latch_data <= {t12_to_b12(sb_rd_12t_data_a), 4'd0};
+                                                    q_latch_nibs  <= 3'd3;
+                                                    sub_st        <= 2'd0;
+                                                    bstate        <= B_FETCH_WORD;
+                                                end
+                                            end
+                                            4'b0001: if (core_ce) begin
+                                                if (sub_st == 2'd0) sub_st <= 2'd1;
+                                                else begin
+                                                    q1_latch_en   <= 1'b1;
+                                                    io_latch_data <= {t12_to_b12(sb_rd_12t_data_a), 4'd0};
+                                                    q_latch_nibs  <= 3'd3;
+                                                    sub_st        <= 2'd0;
+                                                    bstate        <= B_FETCH_WORD;
+                                                end
+                                            end
+                                            4'b0010: begin imm_target <= 2'd1; sub_st <= 2'd0; pif_byte_cnt <= 3'd0; bstate <= B_FETCH_IMM; end
+                                            4'b0011: begin imm_target <= 2'd2; sub_st <= 2'd0; pif_byte_cnt <= 3'd0; bstate <= B_FETCH_IMM; end
                                             4'b0100: begin q0_latch_en <= 1'b1; io_latch_data <= {br_p2, 12'd0}; q_latch_nibs <= 3'd1; bstate <= B_FETCH_WORD; end
                                             4'b0101: begin q1_latch_en <= 1'b1; io_latch_data <= {br_p2, 12'd0}; q_latch_nibs <= 3'd1; bstate <= B_FETCH_WORD; end
-                                            4'b0110: if (core_ce) begin s1_latch_en <= 1'b1; io_latch_data <= {t4_to_b4(sb_rd_4t_data), 12'd0}; s1_latch_16b <= 1'b0; bstate <= B_FETCH_WORD; end
+                                            4'b0110: if (core_ce) begin
+                                                if (sub_st == 2'd0) sub_st <= 2'd1;
+                                                else begin
+                                                    s1_latch_en   <= 1'b1;
+                                                    io_latch_data <= {t4_to_b4(sb_rd_4t_data), 12'd0};
+                                                    s1_latch_16b  <= 1'b0;
+                                                    sub_st        <= 2'd0;
+                                                    bstate        <= B_FETCH_WORD;
+                                                end
+                                            end
                                             4'b0111: begin s1_latch_en <= 1'b1; io_latch_data <= {br_p2, 12'd0}; s1_latch_16b <= 1'b0; bstate <= B_FETCH_WORD; end
                                             4'b1000: begin q0_latch_en <= 1'b1; io_latch_data <= stg_rdata; q_latch_nibs <= 3'd4; bstate <= B_FETCH_WORD; end
                                             4'b1001: begin q1_latch_en <= 1'b1; io_latch_data <= stg_rdata; q_latch_nibs <= 3'd4; bstate <= B_FETCH_WORD; end
@@ -558,75 +775,95 @@ module chipset_bridge (
                                             default: bstate <= B_FETCH_WORD;
                                         endcase
                                     end
-                                    4'b1001: begin // OSPI 6B R/W (p1[0]: 1=Read, 0=Write) <-> staging_buf[p2..+2]
+                                    4'b1001: begin // Extended OSPI 6B R/W <-> staging_buf[p2..+2]
+                                        opi_use_direct <= 1'b0;
                                         if (br_p1[0]) begin
-                                            if (core_ce && !opi_status[0]) begin
+                                            if (sub_st == 2'd0) begin
+                                                if (core_ce) sub_st <= 2'd1;
+                                            end else if (core_ce && !opi_status[0]) begin
                                                 opi_req       <= 1'b1;
                                                 opi_rw        <= 1'b1;
                                                 opi_short_2b  <= 1'b0;
                                                 opi_rd_to_reg <= 1'b0;
+                                                stg_dest_addr <= br_p2;
+                                                sub_st        <= 2'd0;
                                                 bstate        <= B_OPI_RD_WAIT;
                                             end
                                         end else begin
-                                            // Serialize 3x16b staging reads into opi_wdata
                                             if (sub_st == 2'd0) begin
                                                 opi_wdata[47:32] <= stg_rdata;
                                                 sub_st           <= 2'd1;
                                             end else if (sub_st == 2'd1) begin
                                                 opi_wdata[31:16] <= stg_rdata;
                                                 sub_st           <= 2'd2;
-                                            end else if (core_ce && !opi_status[0]) begin
+                                            end else if (sub_st == 2'd2) begin
                                                 opi_wdata[15:0] <= stg_rdata;
-                                                opi_req         <= 1'b1;
-                                                opi_rw          <= 1'b0;
-                                                opi_short_2b    <= 1'b0;
-                                                opi_rd_to_reg   <= 1'b0;
-                                                sub_st          <= 2'd0;
-                                                bstate          <= B_FETCH_WORD;
+                                                sub_st          <= 2'd3;
+                                            end else if (core_ce && !opi_status[0]) begin
+                                                opi_req       <= 1'b1;
+                                                opi_rw        <= 1'b0;
+                                                opi_short_2b  <= 1'b0;
+                                                opi_rd_to_reg <= 1'b0;
+                                                sub_st        <= 2'd0;
+                                                bstate        <= B_FETCH_WORD;
                                             end
                                         end
                                     end
                                     4'b1010: if (core_ce) begin // GPIO Pin Read (0) / Set (1)
-                                        gpio_op_en   <= 1'b1;
-                                        gpio_is_set  <= br_p2[0];
-                                        gpio_pin_idx <= br_p1;
-                                        gpio_wr_bit  <= (~sb_rd_1t_data[1] & sb_rd_1t_data[0]);
-                                        if (!br_p2[0]) begin
+                                        if (br_p2[0]) begin
+                                            if (sub_st == 2'd0) begin
+                                                sub_st <= 2'd1;
+                                            end else begin
+                                                gpio_op_en   <= 1'b1;
+                                                gpio_is_set  <= 1'b1;
+                                                gpio_pin_idx <= br_p1;
+                                                gpio_wr_bit  <= (~sb_rd_1t_data[1] & sb_rd_1t_data[0]);
+                                                sub_st       <= 2'd0;
+                                                bstate       <= B_FETCH_WORD;
+                                            end
+                                        end else if (sub_st == 2'd0) begin
+                                            gpio_op_en   <= 1'b1;
+                                            gpio_is_set  <= 1'b0;
+                                            gpio_pin_idx <= br_p1;
+                                            sub_st       <= 2'd1;
+                                        end else begin
                                             sb_wr_1t_en   <= 1'b1;
                                             sb_wr_1t_addr <= br_p2[3:1];
                                             sb_wr_1t_data <= gpio_rd_bit ? 2'b01 : 2'b00;
+                                            sub_st        <= 2'd0;
                                             bstate        <= B_WAIT_CE;
-                                        end else begin
-                                            bstate <= B_FETCH_WORD;
                                         end
                                     end
-                                    4'b1011: begin // SPI/QSPI Read -> staging_buf[p2] (p1[0]=1 blocking, 0 non-blocking)
-                                        rx_to_stg <= 1'b1;
+                                    4'b1011: begin // Parallel-safe SPI/QSPI Read -> staging_buf[p2]
                                         case (br_p1[3:1])
-                                            DEV_SPI1:  begin s1_rx_start <= 1'b1; wait_sel <= 4'b0001; bstate <= br_p1[0] ? B_WAIT_DEV : B_FETCH_WORD; end
-                                            DEV_QSPI0: begin q0_rx_start <= 1'b1; wait_sel <= 4'b0011; bstate <= br_p1[0] ? B_WAIT_DEV : B_FETCH_WORD; end
-                                            DEV_QSPI1: begin q1_rx_start <= 1'b1; wait_sel <= 4'b0101; bstate <= br_p1[0] ? B_WAIT_DEV : B_FETCH_WORD; end
-                                            default:   begin rx_to_stg <= 1'b0; bstate <= B_FETCH_WORD; end
+                                            DEV_SPI1:  begin s1_rx_start <= 1'b1; rx_to_stg[0] <= 1'b1; rx_stg_addr_s1 <= br_p2; wait_sel <= 4'b0001; bstate <= br_p1[0] ? B_WAIT_DEV : B_FETCH_WORD; end
+                                            DEV_QSPI0: begin q0_rx_start <= 1'b1; rx_to_stg[1] <= 1'b1; rx_stg_addr_q0 <= br_p2; wait_sel <= 4'b0011; bstate <= br_p1[0] ? B_WAIT_DEV : B_FETCH_WORD; end
+                                            DEV_QSPI1: begin q1_rx_start <= 1'b1; rx_to_stg[2] <= 1'b1; rx_stg_addr_q1 <= br_p2; wait_sel <= 4'b0101; bstate <= br_p1[0] ? B_WAIT_DEV : B_FETCH_WORD; end
+                                            default:   bstate <= B_FETCH_WORD;
                                         endcase
                                     end
                                     default: bstate <= B_FETCH_WORD;
                                 endcase
 
-                            // === 3-PARAM ===
+                            // === BANK-0: 3-PARAM ===
                             end else begin
                                 case (br_cmd)
                                     4'b0111: if (core_ce) begin // 3-Way Conditional Jump (+1=cont, 0=p1, -1=p2)
-                                        if (sb_rd_1t_data == 2'b01) begin
+                                        if (sub_st == 2'd0) begin
+                                            sub_st <= 2'd1;
+                                        end else if (sb_rd_1t_data == 2'b01) begin
+                                            sub_st <= 2'd0;
                                             bstate <= B_FETCH_WORD;
-                                        end else begin
+                                        end else if (intake_src != DEV_FLASH || !flash_busy) begin
                                             sb_pc_load     <= 1'b1;
                                             sb_wr_12t_data <= sb_rd_12t_data_a;
                                             if (intake_src == DEV_FLASH)
                                                 flash_jump_req <= 1'b1;
+                                            sub_st <= 2'd0;
                                             bstate <= B_WAIT_CE;
                                         end
                                     end
-                                    4'b1101: begin // Staging (3 entries) -> Reg[p1], Reg[p2] ({a2,a1},{a0,b0},{b2,b1})
+                                    4'b1101: begin // Staging (3 entries) -> Reg[p1], Reg[p2]
                                         if (sub_st == 2'd0) begin
                                             sb_wr_12t_data[23:8] <= stg_rdata;
                                             sub_st               <= 2'd1;
@@ -638,29 +875,39 @@ module chipset_bridge (
                                             bstate              <= B_REG_WR2;
                                         end
                                     end
-                                    4'b1110: if (core_ce && !opi_status[0]) begin // Direct OSPI 6B R/W (p0[0]: 1=R, 0=W)
-                                        if (br_p0[0]) begin
-                                            opi_req       <= 1'b1;
-                                            opi_rw        <= 1'b1;
-                                            opi_short_2b  <= 1'b0;
-                                            opi_rd_to_reg <= 1'b1;
-                                            bstate        <= B_OPI_RD_WAIT;
-                                        end else if (sub_st == 2'd0) begin
-                                            sb_wr_12t_data <= (br_p1 == 4'd15) ? 24'hAAAAAA : sb_rd_12t_data_a;
-                                            sub_st         <= 2'd1;
-                                        end else begin
-                                            opi_req       <= 1'b1;
-                                            opi_rw        <= 1'b0;
-                                            opi_short_2b  <= 1'b0;
-                                            opi_wdata     <= {
-                                                sb_wr_12t_data[23:8],
-                                                sb_wr_12t_data[7:0],
-                                                (br_p2 == 4'd15) ? 8'hAA    : sb_rd_12t_data_a[7:0],
-                                                (br_p2 == 4'd15) ? 16'hAAAA : sb_rd_12t_data_a[23:8]
-                                            };
-                                            opi_rd_to_reg <= 1'b1;
-                                            sub_st        <= 2'd0;
-                                            bstate        <= B_FETCH_WORD;
+                                    4'b1110: begin // Extended OSPI 6B R/W <-> Reg[p1], Reg[p2]
+                                        opi_use_direct <= 1'b0;
+                                        if (br_p0[0]) begin // Read
+                                            if (sub_st == 2'd0) begin
+                                                if (core_ce) sub_st <= 2'd1;
+                                            end else if (core_ce && !opi_status[0]) begin
+                                                opi_req       <= 1'b1;
+                                                opi_rw        <= 1'b1;
+                                                opi_short_2b  <= 1'b0;
+                                                opi_rd_to_reg <= 1'b1;
+                                                sub_st        <= 2'd0;
+                                                bstate        <= B_OPI_RD_WAIT;
+                                            end
+                                        end else if (core_ce) begin // Write
+                                            if (sub_st == 2'd0) begin
+                                                sub_st <= 2'd1; // Settle reg[p1]
+                                            end else if (sub_st == 2'd1) begin
+                                                sb_wr_12t_data <= (br_p1 == 4'd15) ? 24'hAAAAAA : sb_rd_12t_data_a;
+                                                sub_st         <= 2'd2; // Switch read to reg[p2]
+                                            end else if (!opi_status[0]) begin
+                                                opi_req       <= 1'b1;
+                                                opi_rw        <= 1'b0;
+                                                opi_short_2b  <= 1'b0;
+                                                opi_wdata     <= {
+                                                    sb_wr_12t_data[23:8],
+                                                    sb_wr_12t_data[7:0],
+                                                    (br_p2 == 4'd15) ? 8'hAA    : sb_rd_12t_data_a[7:0],
+                                                    (br_p2 == 4'd15) ? 16'hAAAA : sb_rd_12t_data_a[23:8]
+                                                };
+                                                opi_rd_to_reg <= 1'b1;
+                                                sub_st        <= 2'd0;
+                                                bstate        <= B_FETCH_WORD;
+                                            end
                                         end
                                     end
                                     4'b1111: if (core_ce) begin // Reg[p1], Reg[p2] -> Staging OR Pure IF 6B TX
@@ -668,11 +915,14 @@ module chipset_bridge (
                                             pif_byte_cnt <= 3'd0;
                                             sub_st       <= 2'd0;
                                             bstate       <= B_PIF_TX;
+                                        end else if (sub_st == 2'd0) begin
+                                            sub_st <= 2'd1; // Settle reg[p1]
                                         end else begin
                                             sb_wr_12t_data <= sb_rd_12t_data_a;
-                                            stg_burst_cnt <= 2'd0; 
-                                            rx_to_stg <= 1'b0; 
-                                            bstate <= B_STG_BURST;
+                                            stg_burst_cnt  <= 2'd0;
+                                            burst_from_opi <= 1'b0;
+                                            sub_st         <= 2'd0;
+                                            bstate         <= B_STG_BURST;
                                         end
                                     end
                                     default: bstate <= B_FETCH_WORD;
@@ -680,7 +930,6 @@ module chipset_bridge (
                             end
                         end
                     end
-
                     // ---------------------------------------------------------
                     // Wait for Brains Core Execution (12.5 MHz core_ce)
                     // ---------------------------------------------------------
@@ -739,6 +988,76 @@ module chipset_bridge (
                                 sb_wr_12t_en <= 1'b1; sb_wr_12t_addr <= br_p1; sb_wr_12t_data[7:0] <= flash_byte_data;
                                 sub_st <= 2'd0; bstate <= B_WAIT_CE;
                             end
+                        end else if (intake_src == DEV_SPI1 || intake_src == DEV_QSPI0 || intake_src == DEV_QSPI1) begin
+                            if (sub_st == 2'd0 && !sio_imm_busy) begin
+                                if (intake_src == DEV_SPI1)       s1_rx_start <= 1'b1;
+                                else if (intake_src == DEV_QSPI0) q0_rx_start <= 1'b1;
+                                else                              q1_rx_start <= 1'b1;
+                                sub_st <= 2'd1;
+                            end else if (sub_st == 2'd1 && sio_imm_ready) begin
+                                if (intake_src == DEV_SPI1)       s1_clr_rdy <= 1'b1;
+                                else if (intake_src == DEV_QSPI0) q0_clr_rdy <= 1'b1;
+                                else                              q1_clr_rdy <= 1'b1;
+                                if (imm_target == 2'd0) begin
+                                    sb_wr_12t_data[23:8] <= sio_imm_rdata;
+                                    sub_st               <= 2'd2;
+                                end else begin
+                                    if (imm_target == 2'd1) q0_latch_en <= 1'b1;
+                                    else                    q1_latch_en <= 1'b1;
+                                    io_latch_data <= sio_imm_rdata;
+                                    q_latch_nibs  <= 3'd4;
+                                    sub_st        <= 2'd0;
+                                    bstate        <= B_FETCH_WORD;
+                                end
+                            end else if (sub_st == 2'd2 && !sio_imm_busy) begin
+                                if (intake_src == DEV_SPI1)       s1_rx_start <= 1'b1;
+                                else if (intake_src == DEV_QSPI0) q0_rx_start <= 1'b1;
+                                else                              q1_rx_start <= 1'b1;
+                                sub_st <= 2'd3;
+                            end else if (sub_st == 2'd3 && sio_imm_ready) begin
+                                if (intake_src == DEV_SPI1)       s1_clr_rdy <= 1'b1;
+                                else if (intake_src == DEV_QSPI0) q0_clr_rdy <= 1'b1;
+                                else                              q1_clr_rdy <= 1'b1;
+                                sb_wr_12t_data[7:0] <= sio_imm_rdata[15:8];
+                                sb_wr_12t_en        <= 1'b1;
+                                sb_wr_12t_addr      <= br_p1;
+                                sub_st              <= 2'd0;
+                                bstate              <= B_WAIT_CE;
+                            end
+                        end else if (intake_src == DEV_OSPI) begin
+                            opi_use_direct <= 1'b1;
+                            if (sub_st == 2'd0) begin
+                                if (core_ce && !opi_status[0]) begin
+                                    opi_req <= 1'b1; opi_rw <= 1'b1; opi_short_2b <= 1'b1;
+                                    sub_st  <= 2'd1;
+                                end
+                            end else if (sub_st == 2'd1 && opi_done) begin
+                                sb_pc_inc <= 1'b1;
+                                if (imm_target != 2'd0) begin
+                                    if (imm_target == 2'd1) q0_latch_en <= 1'b1;
+                                    else                    q1_latch_en <= 1'b1;
+                                    io_latch_data <= opi_rdata[15:0];
+                                    q_latch_nibs  <= 3'd4;
+                                    sub_st        <= 2'd0;
+                                    bstate        <= B_WAIT_CE;
+                                end else if (!pif_byte_cnt[0]) begin
+                                    sb_wr_12t_data[23:8] <= opi_rdata[15:0];
+                                    pif_byte_cnt[0]      <= 1'b1;
+                                    sub_st               <= 2'd2;
+                                end else begin
+                                    sb_wr_12t_data[7:0] <= opi_rdata[15:8];
+                                    sb_wr_12t_en        <= 1'b1;
+                                    sb_wr_12t_addr      <= br_p1;
+                                    pif_byte_cnt[0]     <= 1'b0;
+                                    sub_st              <= 2'd0;
+                                    bstate              <= B_WAIT_CE;
+                                end
+                            end else if (sub_st == 2'd2 && core_ce) begin
+                                sb_pc_inc <= 1'b0;
+                                sub_st    <= 2'd3; // Wait 1 more core_ce so PC+1 settles through u_wall
+                            end else if (sub_st == 2'd3 && core_ce) begin
+                                sub_st <= 2'd0;
+                            end
                         end else begin
                             // Pull immediate from Staging Buffer (1 word per cycle)
                             if (imm_target == 2'd0) begin
@@ -775,7 +1094,8 @@ module chipset_bridge (
                             sb_pc_load       <= 1'b0;
                             sb_pc_inc        <= 1'b0;
                             latch_psram_base <= 1'b0;
-                            bstate           <= sb_pc_inc ? B_DECODE : B_FETCH_WORD;
+                            pc_inc_to_decode <= 1'b0;
+                            bstate           <= pc_inc_to_decode ? B_DECODE : B_FETCH_WORD;
                         end
                     end
 
@@ -823,11 +1143,23 @@ module chipset_bridge (
                     B_WAIT_DEV: begin
                         case (wait_sel)
                             4'b0000: if (!s1_busy) bstate <= B_FETCH_WORD;
-                            4'b0001: if (s1_ready) begin s1_clr_rdy <= 1'b1; if (rx_to_stg) staging_buf[br_p2] <= s1_rx_data; rx_to_stg <= 1'b0; bstate <= B_FETCH_WORD; end
+                            4'b0001: if (s1_ready && (!rx_to_stg[0] || !bus_stg_we)) begin
+                                s1_clr_rdy <= 1'b1;
+                                if (rx_to_stg[0]) staging_buf[rx_stg_addr_s1] <= s1_rx_data;
+                                rx_to_stg[0] <= 1'b0; bstate <= B_FETCH_WORD;
+                            end
                             4'b0010: if (!q0_busy) bstate <= B_FETCH_WORD;
-                            4'b0011: if (q0_ready) begin q0_clr_rdy <= 1'b1; if (rx_to_stg) staging_buf[br_p2] <= q0_rx_data; rx_to_stg <= 1'b0; bstate <= B_FETCH_WORD; end
+                            4'b0011: if (q0_ready && (!rx_to_stg[1] || !bus_stg_we)) begin
+                                q0_clr_rdy <= 1'b1;
+                                if (rx_to_stg[1]) staging_buf[rx_stg_addr_q0] <= q0_rx_data;
+                                rx_to_stg[1] <= 1'b0; bstate <= B_FETCH_WORD;
+                            end
                             4'b0100: if (!q1_busy) bstate <= B_FETCH_WORD;
-                            4'b0101: if (q1_ready) begin q1_clr_rdy <= 1'b1; if (rx_to_stg) staging_buf[br_p2] <= q1_rx_data; rx_to_stg <= 1'b0; bstate <= B_FETCH_WORD; end
+                            4'b0101: if (q1_ready && (!rx_to_stg[2] || !bus_stg_we)) begin
+                                q1_clr_rdy <= 1'b1;
+                                if (rx_to_stg[2]) staging_buf[rx_stg_addr_q1] <= q1_rx_data;
+                                rx_to_stg[2] <= 1'b0; bstate <= B_FETCH_WORD;
+                            end
                             4'b0110: if (!opi_status[0]) bstate <= B_FETCH_WORD;
                             4'b0111: if (opi_rdy_sticky) begin opi_clr_rdy <= 1'b1; bstate <= B_FETCH_WORD; end
                             4'b1000: if (!flash_busy) bstate <= B_FETCH_WORD;
@@ -842,11 +1174,11 @@ module chipset_bridge (
                     // ---------------------------------------------------------
                     B_OPI_RD_WAIT: begin
                         if (opi_done) begin
+                            alt_bank <= 1'b0;
                             if (!opi_rd_to_reg) begin
-                                rx_to_stg          <= 1'b1;
-                                // staging_buf[br_p2] <= opi_rdata[47:32];
-                                stg_burst_cnt      <= 2'd1;
-                                bstate             <= B_STG_BURST;
+                                burst_from_opi <= 1'b1;
+                                stg_burst_cnt  <= 2'd0;
+                                bstate         <= B_STG_BURST;
                             end else begin
                                 if (br_p1 != 4'd15) begin
                                     sb_wr_12t_en   <= 1'b1;
@@ -911,25 +1243,43 @@ module chipset_bridge (
                     // ---------------------------------------------------------
                     // Serialized 3-Word Staging Buffer Write Burst
                     // ---------------------------------------------------------
+                    // B_STG_BURST: supports 2B/6B OSPI->staging AND 4-cycle-safe Reg[p2]->staging
                     B_STG_BURST: begin
-                        if (rx_to_stg) begin
-                            if (stg_burst_cnt == 2'd1) begin
-                                staging_buf[br_p2 + 4'd1] <= opi_rdata[31:16];
-                                stg_burst_cnt             <= 2'd2;
+                        if (!bus_stg_we) begin
+                            if (burst_from_opi) begin
+                                if (opi_short_2b) begin
+                                    staging_buf[stg_dest_addr] <= opi_rdata[15:0];
+                                    burst_from_opi <= 1'b0;
+                                    bstate         <= B_FETCH_WORD;
+                                end else begin
+                                    case (stg_burst_cnt)
+                                        2'd0: begin staging_buf[stg_dest_addr]        <= opi_rdata[47:32]; stg_burst_cnt <= 2'd1; end
+                                        2'd1: begin staging_buf[stg_dest_addr + 4'd1] <= opi_rdata[31:16]; stg_burst_cnt <= 2'd2; end
+                                        default: begin
+                                            staging_buf[stg_dest_addr + 4'd2] <= opi_rdata[15:0];
+                                            burst_from_opi <= 1'b0;
+                                            stg_burst_cnt  <= 2'd0;
+                                            bstate         <= B_FETCH_WORD;
+                                        end
+                                    endcase
+                                end
                             end else begin
-                                staging_buf[br_p2 + 4'd2] <= opi_rdata[15:0];
-                                rx_to_stg                 <= 1'b0;
-                                stg_burst_cnt             <= 2'd0;
-                                bstate                    <= B_FETCH_WORD;
-                            end
-                        end else begin
-                            if (stg_burst_cnt == 2'd1) begin
-                                staging_buf[br_p0 + 4'd1] <= {sb_wr_12t_data[7:0], sb_rd_12t_data_a[7:0]};
-                                stg_burst_cnt             <= 2'd2;
-                            end else begin
-                                staging_buf[br_p0 + 4'd2] <= sb_rd_12t_data_a[23:8];
-                                stg_burst_cnt             <= 2'd0;
-                                bstate                    <= B_FETCH_WORD;
+                                case (stg_burst_cnt)
+                                    2'd0: begin
+                                        staging_buf[br_p0] <= sb_wr_12t_data[23:8];
+                                        stg_burst_cnt      <= 2'd1;
+                                    end
+                                    // Wait for core_ce so reg[p2] read has a full 4-cycle MCP window!
+                                    2'd1: if (core_ce) begin
+                                        staging_buf[br_p0 + 4'd1] <= {sb_wr_12t_data[7:0], sb_rd_12t_data_a[7:0]};
+                                        stg_burst_cnt             <= 2'd2;
+                                    end
+                                    default: begin
+                                        staging_buf[br_p0 + 4'd2] <= sb_rd_12t_data_a[23:8];
+                                        stg_burst_cnt             <= 2'd0;
+                                        bstate                    <= B_FETCH_WORD;
+                                    end
+                                endcase
                             end
                         end
                     end

@@ -31,7 +31,8 @@ module clock_addr_wall (
     output reg  [23:0] flash_addr_24b,  // Stride-shifted 24-bit SPI 0 Flash byte address
 
     output wire core_ce_brains, // quartered clock frequency (25% duty cycle)
-    output wire core_ce_bridge // safetied
+    output wire core_ce_bridge, // safetied
+    output wire sclk_phase
 );
 
     //local synchronous reset provider
@@ -49,7 +50,7 @@ module clock_addr_wall (
         else            div_cnt <= div_cnt + 2'd1;
     end
     assign clk_div4 = div_cnt[1];
-
+    assign sclk_phase = div_cnt[0]; // 25 MHz shared phase for parallel QSPI0/QSPI1/SPI1
     (* keep = "true" *) reg core_ce_brains_r;
     (* keep = "true" *) reg core_ce_bridge_r;
 

@@ -168,6 +168,7 @@ module tt_um_triple_t_devEclipse2 (
 
     wire core_ce_brain;
     wire core_ce_bridge;
+    wire sclk_phase;
     clock_addr_wall u_wall (
         .clk              (clk),
         .rst_n            (rst_n),
@@ -188,7 +189,9 @@ module tt_um_triple_t_devEclipse2 (
         .psram_addr_24b   (psram_addr_24b),
         .flash_addr_24b   (flash_addr_24b),
         .core_ce_brains(core_ce_brain),
-        .core_ce_bridge(core_ce_bridge)
+        .core_ce_bridge(core_ce_bridge),
+        .sclk_phase(sclk_phase),
+        .bin_addr_20b(bin_addr_20b)
     );
 
 
@@ -275,7 +278,8 @@ module tt_um_triple_t_devEclipse2 (
         .s1_latch_en   (s1_latch_en), .s1_latch_data (s1_latch_data), .s1_latch_bits (s1_latch_bits),
         .s1_tx_start   (s1_tx_start), .s1_rx_start   (s1_rx_start),   .s1_clr_rdy    (s1_clr_rdy),
         .s1_busy       (s1_busy),     .s1_ready      (s1_ready),      .s1_rx_data    (s1_rx_data),
-        .s1_sclk       (s1_sclk),     .s1_mosi       (s1_mosi),       .s1_mosi_oe    (s1_mosi_oe), .s1_miso (s1_miso)
+        .s1_sclk       (s1_sclk),     .s1_mosi       (s1_mosi),       .s1_mosi_oe    (s1_mosi_oe), .s1_miso (s1_miso),
+        .sclk_phase(sclk_phase)
     );
 
    
@@ -403,7 +407,8 @@ module tt_um_triple_t_devEclipse2 (
         .s1_latch_en       (s1_latch_en), .s1_latch_data (s1_latch_data), .s1_latch_bits (s1_latch_bits),
         .s1_tx_start       (s1_tx_start), .s1_rx_start   (s1_rx_start),   .s1_clr_rdy    (s1_clr_rdy),
         .s1_busy           (s1_busy),     .s1_ready      (s1_ready),      .s1_rx_data    (s1_rx_data),
-        .alt_bank(cmd_bank)
+        .alt_bank(cmd_bank),
+        .bin_addr_20b(bin_addr_20b)
     );
 
     //rejoyce it passed

@@ -75,18 +75,77 @@ module brains(
     reg [1:0] carry_reg;
 
     // Addr 5: 12-Trit Program Counter
-    reg         pc_inc_enable;
-    reg         pc_w_enable;
-    reg  [23:0] pc_w_data;
+    // Addr 5: 12-Trit Program Counter (combinational control, 1 core_ce latency, 4-cycle MCP safe)
+    reg         pc_inc_comb;
+    reg         pc_w_en_comb;
+    reg  [23:0] pc_w_data_comb;
     wire [23:0] pc_r_data;
+
+    always @(*) begin
+        pc_inc_comb    = 1'b0;
+        pc_w_en_comb   = 1'b0;
+        pc_w_data_comb = 24'hAAAAAA;
+
+        if (!cmd_valid && execute_stage == 2'b00) begin
+            if (sb_pc_inc) pc_inc_comb = 1'b1;
+            if (sb_pc_push_jump || sb_pc_load) begin
+                pc_w_en_comb   = 1'b1;
+                pc_w_data_comb = sb_wr_12t_data;
+            end else if (sb_pc_pop) begin
+                pc_w_en_comb   = 1'b1;
+                pc_w_data_comb = stack_pc;
+            end else if (sb_wr_12t_en && sb_wr_12t_addr == 4'd5) begin
+                pc_w_en_comb   = 1'b1;
+                pc_w_data_comb = sb_wr_12t_data;
+            end
+        end else if (cmd_valid && !cmd_done && execute_stage == 2'b00) begin
+            if (cmd == 4'b0000 && param_0 == 4'b1011) begin
+                pc_inc_comb = 1'b1;
+            end else if (write_allow && cmd == 4'b0001 && param_0 == 4'b0100 && mode_switch && param_1 == 4'd5) begin
+                pc_w_en_comb   = 1'b1;
+                pc_w_data_comb = {shared_rd_12t[1:0],shared_rd_12t[3:2],shared_rd_12t[5:4],shared_rd_12t[7:6],
+                                  shared_rd_12t[9:8],shared_rd_12t[11:10],shared_rd_12t[13:12],shared_rd_12t[15:14],
+                                  shared_rd_12t[17:16],shared_rd_12t[19:18],shared_rd_12t[21:20],shared_rd_12t[23:22]};
+            end else if (write_allow && cmd == 4'b0010 && param_0 == 4'b1101 && param_1[1:0] == 2'b00 && param_2 == 4'd5) begin
+                pc_w_en_comb   = 1'b1;
+                pc_w_data_comb = {12{param_1[3:2]}};
+            end
+        end else if (execute_stage == 2'b01 && write_allow) begin
+            if (cmd == 4'b0010 && (param_0 == 4'b0000 || param_0 == 4'b0010) && param_2 == 4'd5) begin
+                pc_w_en_comb   = 1'b1;
+                pc_w_data_comb = param_0[1] ? apply_mask_12t(tmp_12t_lat, am_buff_12t) : tmp_12t_lat;
+            end else if (cmd == 4'b0010 && param_0 == 4'b0101 && param_1 == 4'd5) begin
+                pc_w_en_comb   = 1'b1;
+                pc_w_data_comb = shared_rd_12t;
+            end else if (cmd == 4'b0111 && param_2 == 4'd5) begin
+                pc_w_en_comb   = 1'b1;
+                pc_w_data_comb = param_1[0] ? apply_mask_12t(tmp_12t_lat, am_buff_12t) : tmp_12t_lat;
+            end else if (cmd == 4'b1100 && !param_1[0] && param_2[0] && param_0 == 4'd5) begin
+                pc_w_en_comb   = 1'b1;
+                pc_w_data_comb = param_2[1]
+                    ? apply_mask_12t(
+                        (param_2[3:2] == 2'd0) ? {shared_rd_12t[23:8],  shared_rd_4t_a} :
+                        (param_2[3:2] == 2'd1) ? {shared_rd_12t[23:16], shared_rd_4t_a, shared_rd_12t[7:0]} :
+                                                 {shared_rd_4t_a, shared_rd_12t[15:0]}, am_buff_12t)
+                    : ((param_2[3:2] == 2'd0) ? {shared_rd_12t[23:8],  shared_rd_4t_a} :
+                       (param_2[3:2] == 2'd1) ? {shared_rd_12t[23:16], shared_rd_4t_a, shared_rd_12t[7:0]} :
+                                                {shared_rd_4t_a, shared_rd_12t[15:0]});
+            end
+        end else if (execute_stage == 2'b10 && write_allow) begin
+            if (cmd == 4'b0010 && param_0 == 4'b0101 && param_2 == 4'd5) begin
+                pc_w_en_comb   = 1'b1;
+                pc_w_data_comb = tmp_12t_lat;
+            end
+        end
+    end
 
     ternary_pc_12t program_counter (
         .clk        (clk),
         .rst_n      (rst_n),
-        .inc_enable (pc_inc_enable),
-        .w_enable   (pc_w_enable),
+        .inc_enable (core_ce && pc_inc_comb),
+        .w_enable   (core_ce && pc_w_en_comb),
         .r_enable   (1'b1),
-        .w_data     (pc_w_data),
+        .w_data     (pc_w_data_comb),
         .r_data     (pc_r_data),
         .overflow   ()
     );
@@ -492,9 +551,8 @@ endfunction
             execute_stage              <= 2'b00;
             cmd_done                   <= 1'b0;
             write_allow                <= 1'b1;
-            pc_inc_enable              <= 1'b0;
-            pc_w_enable                <= 1'b0;
-            pc_w_data                  <= 24'hAAAAAA;
+            // pc_w_enable                <= 1'b0;
+            // pc_w_data                  <= 24'hAAAAAA;
             carry_reg                  <= 2'b10;
             mac_carry                  <= 2'b10;
             am_buff_12t                <= 24'h555555;
@@ -515,8 +573,8 @@ endfunction
             // Register file (sp0, sp1, spf, mac_a..d, gp_reg_6..14) intentionally
             // left unreset to save GF180MCU DFF area, matching thread_command.v
         end else begin 
-            pc_inc_enable   <= 1'b0;
-            pc_w_enable     <= 1'b0;
+            // pc_inc_enable   <= 1'b0;
+            // pc_w_enable     <= 1'b0;
             if(core_ce) begin
                 cmd_done        <= 1'b0;
                 
@@ -539,18 +597,19 @@ endfunction
                         wb_1t_data = sb_wr_1t_data;
                         wb_1t_addr = sb_wr_1t_addr;
                     end
-                    if (sb_pc_inc)       pc_inc_enable <= 1'b1;
+                    // if (sb_pc_inc)       pc_inc_enable <= 1'b1;
                     if (sb_pc_push_jump) begin
                         stack_pc <= pc_r_data;
-                        pc_w_data     <= sb_wr_12t_data;
-                        pc_w_enable   <= 1'b1;
-                    end else if (sb_pc_pop) begin
-                        pc_w_data     <= stack_pc;
-                        pc_w_enable   <= 1'b1;
-                    end else if (sb_pc_load) begin
-                        pc_w_data     <= sb_wr_12t_data;
-                        pc_w_enable   <= 1'b1;
-                    end
+                        // pc_w_data     <= sb_wr_12t_data;
+                        // pc_w_enable   <= 1'b1;
+                    end 
+                    // else if (sb_pc_pop) begin
+                    //     pc_w_data     <= stack_pc;
+                    //     pc_w_enable   <= 1'b1;
+                    // end else if (sb_pc_load) begin
+                    //     pc_w_data     <= sb_wr_12t_data;
+                    //     pc_w_enable   <= 1'b1;
+                    // end
                 // -----------------------------------------------------------------
                 // Stage 0: Decode & Launch
                 // -----------------------------------------------------------------
@@ -585,7 +644,7 @@ endfunction
                                         gp_reg_8 <= 24'hAAAAAA;
                                     end
                                     // 4'b1010: do_housekeeping = 1'b1; // Explicit alias flush
-                                    4'b1011: pc_inc_enable  <= 1'b1; // Increment PC
+                                    // 4'b1011: pc_inc_enable  <= 1'b1; // Increment PC
                                     4'b1100: if (write_allow) begin  // MAC pump (no dest)
                                         mac_a <= mac_c;
                                         mac_b <= mac_d;
@@ -1271,6 +1330,7 @@ endfunction
 
                 if (wb_12t_en) begin
                     wdata_12t = wb_12t_mask ? apply_mask_12t(wb_12t_data, am_buff_12t) : wb_12t_data;
+                    if (wb_12t_mask && mask_12t_singleuse) am_buff_12t <= 24'h555555;
                     case (wb_12t_addr)
                         4'd0:  stack_pc <= wdata_12t;
                         4'd1:  {sp0_trib2, sp0_trib1, sp0_trib0} <= wdata_12t;
@@ -1279,8 +1339,8 @@ endfunction
                                         spf_flag3, spf_flag2, spf_flag1, spf_flag0} <= wdata_12t;
                         4'd4:  {mac_d, mac_b, mac_a} <= wdata_12t;
                         4'd5:  begin
-                            pc_w_data   <= wdata_12t;
-                            pc_w_enable <= 1'b1;
+                            // pc_w_data   <= wdata_12t;
+                            // pc_w_enable <= 1'b1;
                         end
                         4'd6:  gp_reg_6  <= wdata_12t;
                         4'd7:  gp_reg_7  <= wdata_12t;
@@ -1296,6 +1356,7 @@ endfunction
                 end
                 if (wb_4t_en) begin
                     wdata_4t = wb_4t_mask ? apply_mask_4t(wb_4t_data, am_buff_4t) : wb_4t_data;
+                    if (wb_4t_mask  && mask_4t_singleuse)  am_buff_4t  <= 8'h55;
                     case (wb_4t_addr)
                         3'd0: sp0_trib0 <= wdata_4t;
                         3'd1: sp0_trib1 <= wdata_4t;
@@ -1309,6 +1370,7 @@ endfunction
                 end
                 if(wb_1t_en) begin
                     wdata_1t = wb_1t_mask ? apply_mask_1t(wb_1t_data,am_buff_1t) : wb_1t_data;
+                    if (wb_1t_mask  && mask_1t_singleuse)  am_buff_1t  <= 2'b01;
                     case (wb_1t_addr)
                         3'd0: spf_flag0 <= wdata_1t;
                         3'd1: spf_flag1 <= wdata_1t;

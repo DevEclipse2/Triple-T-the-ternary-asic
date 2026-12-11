@@ -21,7 +21,8 @@ module qspi_chan (
     output reg         sclk,
     input  wire [3:0]  io_in,
     output wire [3:0]  io_out,
-    output reg         io_oe
+    output reg         io_oe,
+    input wire sclk_phase
 );
 
     reg [15:0] shift_reg;
@@ -30,7 +31,8 @@ module qspi_chan (
     reg        active;
     reg        is_rx;
 
-    assign busy    = active;
+    reg pend_start, pend_is_rx;
+    assign busy = active || pend_start;
     assign rx_data = shift_reg;
     assign io_out  = shift_reg[15:12];
 
@@ -44,27 +46,34 @@ module qspi_chan (
             ready     <= 1'b0;
             sclk      <= 1'b0;
             io_oe     <= 1'b0;
+            pend_start <= 1'b0;
+            pend_is_rx <= 1'b0;
         end else begin
             if (clr_ready) ready <= 1'b0;
 
             if (!active) begin
                 sclk  <= 1'b0;
                 io_oe <= 1'b0;
-                if (latch_en) begin
+                if (latch_en && !pend_start) begin
                     shift_reg <= latch_data;
                     nib_len   <= latch_nibs;
-                end else if (tx_start) begin
-                    active  <= 1'b1;
-                    is_rx   <= 1'b0;
-                    io_oe   <= 1'b1;
-                    nib_cnt <= nib_len;
-                    ready   <= 1'b0;
-                end else if (rx_start) begin
-                    active  <= 1'b1;
-                    is_rx   <= 1'b1;
-                    io_oe   <= 1'b0;
-                    nib_cnt <= 3'd4; // Always 16-bit (4 nibbles)
-                    ready   <= 1'b0;
+                end else if (tx_start || rx_start) begin
+                    ready <= 1'b0;
+                    if (!sclk_phase) begin
+                        active  <= 1'b1;
+                        is_rx   <= rx_start;
+                        io_oe   <= ~rx_start;
+                        nib_cnt <= rx_start ? 3'd4 : nib_len;
+                    end else begin
+                        pend_start <= 1'b1;
+                        pend_is_rx <= rx_start;
+                    end
+                end else if (pend_start && !sclk_phase) begin
+                    pend_start <= 1'b0;
+                    active     <= 1'b1;
+                    is_rx      <= pend_is_rx;
+                    io_oe      <= ~pend_is_rx;
+                    nib_cnt    <= pend_is_rx ? 3'd4 : nib_len;
                 end
             end else begin
                 if (!sclk) begin
@@ -113,15 +122,17 @@ module spi1_chan (
     output reg         sclk,
     output wire        mosi,
     output reg         mosi_oe,
-    input  wire        miso
+    input  wire        miso,
+    input wire         sclk_phase
 );
 
     reg [15:0] shift_reg;
     reg [4:0]  bit_len;
     reg [4:0]  bit_cnt;
     reg        active;
-
-    assign busy    = active;
+    
+    reg pend_start, pend_is_rx;
+    assign busy = active || pend_start;
     assign rx_data = shift_reg;
     assign mosi    = shift_reg[15];
 
@@ -134,20 +145,32 @@ module spi1_chan (
             ready     <= 1'b0;
             sclk      <= 1'b0;
             mosi_oe   <= 1'b0;
+            pend_start <= 1'b0;
+            pend_is_rx <= 1'b0;
         end else begin
             if (clr_ready) ready <= 1'b0;
 
             if (!active) begin
                 sclk    <= 1'b0;
                 mosi_oe <= 1'b0;
-                if (latch_en) begin
+                if (latch_en && !pend_start) begin
                     shift_reg <= latch_data;
                     bit_len   <= latch_bits;
                 end else if (tx_start || rx_start) begin
-                    active  <= 1'b1;
-                    mosi_oe <= 1'b1;
-                    bit_cnt <= rx_start ? 5'd16 : bit_len;
-                    ready   <= 1'b0;
+                    ready <= 1'b0;
+                    if (!sclk_phase) begin
+                        active  <= 1'b1;
+                        mosi_oe <= 1'b1;
+                        bit_cnt <= rx_start ? 5'd16 : bit_len;
+                    end else begin
+                        pend_start <= 1'b1;
+                        pend_is_rx <= rx_start;
+                    end
+                end else if (pend_start && !sclk_phase) begin
+                    pend_start <= 1'b0;
+                    active     <= 1'b1;
+                    mosi_oe    <= 1'b1;
+                    bit_cnt    <= pend_is_rx ? 5'd16 : bit_len;
                 end
             end else begin
                 if (!sclk) begin
@@ -218,7 +241,8 @@ module serial_io_engine (
     output wire        s1_sclk,
     output wire        s1_mosi,
     output wire        s1_mosi_oe,
-    input  wire        s1_miso
+    input  wire        s1_miso,
+    input wire sclk_phase
 );
 
     qspi_chan u_qspi0 (
@@ -236,7 +260,8 @@ module serial_io_engine (
         .sclk       (q0_sclk),
         .io_in      (q0_io_in),
         .io_out     (q0_io_out),
-        .io_oe      (q0_io_oe)
+        .io_oe      (q0_io_oe),
+        .sclk_phase (sclk_phase)
     );
 
     qspi_chan u_qspi1 (
@@ -254,7 +279,8 @@ module serial_io_engine (
         .sclk       (q1_sclk),
         .io_in      (q1_io_in),
         .io_out     (q1_io_out),
-        .io_oe      (q1_io_oe)
+        .io_oe      (q1_io_oe),
+        .sclk_phase (sclk_phase)
     );
 
     spi1_chan u_spi1 (
@@ -272,7 +298,8 @@ module serial_io_engine (
         .sclk       (s1_sclk),
         .mosi       (s1_mosi),
         .mosi_oe    (s1_mosi_oe),
-        .miso       (s1_miso)
+        .miso       (s1_miso),
+        .sclk_phase (sclk_phase)
     );
 
 endmodule
