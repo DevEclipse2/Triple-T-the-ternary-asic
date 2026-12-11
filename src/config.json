@@ -127,9 +127,6 @@
   "PDN_CONNECT_MACROS_TO_GRID": true,
   "PDN_ENABLE_GLOBAL_CONNECTIONS": true,
   "PDN_CFG": "dir::pdn_cfg.tcl",
-  "MAGIC_DRC_MAGLEFS": [
-    "dir::main/collab/components/sram/macros/64x8_3v3/magic/gf180mcu_ocd_ip_sram__sram64x8m8wm1.mag"
-  ],
   "MAGIC_EXT_ABSTRACT": true,
   "MAGIC_EXT_ABSTRACT_CELLS": [
     "gf180mcu_fd_sc_mcu7t5v0__.*"
