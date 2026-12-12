@@ -163,7 +163,7 @@ module tt_um_triple_t_devEclipse2 (
 //clock wall
 //like the blackwall
 wire        sys_rst_n, clk_div4;
-wire        ui0_sync, host_hsk_sync, bus_rdy_sync, bus_rdy_rise;
+wire        host_hsk_sync, bus_rdy_sync, bus_rdy_rise;
 wire        latch_psram_base;
 wire [2:0]  meta_stride;
 wire [19:0] bin_addr_20b;
@@ -176,15 +176,23 @@ wire core_ce_brain;
 wire core_ce_bridge;
 wire sclk_phase;
 
+
+reg select_design;
+always@(posedge clk) begin
+    if(!rst_n) begin
+       select_design <= ui_in[0]; 
+    end
+end
+
 clock_addr_wall u_wall (
     .clk              (clk),
     .rst_n            (rst_n),
-    .ui0_raw          (ui_in[0]),
+    .ui0_raw          (select_design),
     .ui1_raw          (ui_in[1]),
     .ui5_raw          (ui_in[5]),
     .sys_rst_n        (sys_rst_n),
     .clk_div4         (clk_div4),
-    .pure_if_mode     (ui0_sync),
+    .pure_if_mode     (),
     .host_hsk_sync    (host_hsk_sync),
     .bus_rdy_sync     (bus_rdy_sync),
     .bus_rdy_rise     (bus_rdy_rise),
@@ -207,7 +215,7 @@ clock_addr_wall u_wall (
         else            clk_div2 <= ~clk_div2;
     end
 
-    wire imux_sel = ui0_sync; //active means select his not mine
+    wire imux_sel = select_design; //active means select his not mine
     wire [7:0] t3_uo_out, t3_uio_out, t3_uio_oe;
     wire [7:0] spud_uo_out, spud_uio_out, spud_uio_oe;
     assign uo_out  = imux_sel ? spud_uo_out : t3_uo_out;
@@ -229,7 +237,7 @@ clock_addr_wall u_wall (
     asic_harness u_harness (
         .clk     (clk_div2),
         .rst     (sys_rst_n),           // Active-low reset
-        .en      (ena && ui0_sync),     // Low when harness is inactive (ui_in[0] == 0)
+        .en      (ena && select_design),     // Low when harness is inactive (ui_in[0] == 0)
 
         // TT Pin Mapping (adjust bit order per peer's spec)
         .dmi     (uio_in),
@@ -295,7 +303,7 @@ clock_addr_wall u_wall (
     wire [15:0] t3_code_wdata;   // 16-bit instruction write data
 
 
-    wire periph_rst_n = sys_rst_n && !ui0_sync;
+    wire periph_rst_n = sys_rst_n && !select_design;
     //data bank 0
 
     // Readout muxes (connect to chipset_bridge)
@@ -408,7 +416,7 @@ clock_addr_wall u_wall (
     spi0_flash_ctrl u_flash (
         .clk         (clk),
         .rst_n       (periph_rst_n),
-        .enable      (~ui0_sync),
+        .enable      (~select_design),
         .jump_req    (flash_jump_req),
         .jump_addr   (flash_jump_addr),
         .byte_req    (flash_byte_req),
@@ -468,7 +476,7 @@ clock_addr_wall u_wall (
     pin_gpio_mux u_pinmux (
         .clk           (clk),
         .rst_n         (periph_rst_n),
-        .pure_if_mode  (ui0_sync),
+        .pure_if_mode  (select_design),
         .clk_div4      (clk_div4),
         .bus_rdy_sync  (bus_rdy_sync),
         .bus_rdy_rise  (bus_rdy_rise),
@@ -513,7 +521,7 @@ clock_addr_wall u_wall (
         .clk               (clk),
         .rst_n             (sys_rst_n),
         .core_ce           (core_ce_bridge),
-        .harness_mode      (ui0_sync),
+        .harness_mode      (select_design),
         .spudx_update      (spudx_update),
         .t3_update         (t3_update),
         .spud_A            (spud_A),
