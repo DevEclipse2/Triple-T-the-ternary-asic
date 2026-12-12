@@ -111,7 +111,7 @@
   "MACROS": {
     "DP8TRBlock_128x8": {
       "gds": [
-        "dir::main/collab/components/sram/macros/128x8dp_3v3r/saad_macros.gds"
+        "dir::DP8TRBlock_128x8.gds"
       ],
       "lef": [
         "dir::DP8TRBlock_128x8.lef"
