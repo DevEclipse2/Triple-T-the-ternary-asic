@@ -224,7 +224,7 @@ clock_addr_wall u_wall (
     wire [6:0] ms0a0, ms0a1, ms1a0, ms1a1, ss0a0, ss0a1, ss1a0, ss1a1;
     wire [7:0] ms0i0, ms0i1, ms1i0, ms1i1, ss0i0, ss0i1, ss1i0, ss1i1;
     wire [7:0] ms0o0, ms0o1, ms1o0, ms1o1, ss0o0, ss0o1, ss1o0, ss1o1;
-
+    wire spud_o_unused;
 
     asic_harness u_harness (
         .clk     (clk_div2),
@@ -239,7 +239,7 @@ clock_addr_wall u_wall (
         .rx      (ui_in[7]),
         .gpsmi_o (spud_uo_out[5:0]),
         .tx      (spud_uo_out[6]),
-        .o       ({spud_o_unused[1], spud_uo_out[7]}),
+        .o       ({spud_o_unused, spud_uo_out[7]}),
 
         // T3 Handshake & Data Interface
         .t3_ma   (spud_A),
