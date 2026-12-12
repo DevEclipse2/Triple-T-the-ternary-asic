@@ -226,46 +226,27 @@ clock_addr_wall u_wall (
     wire [7:0] ms0o0, ms0o1, ms1o0, ms1o1, ss0o0, ss0o1, ss1o0, ss1o1;
 
 
-    // -------------------------------------------------------------------------
-    // Temporary Stubs While u_harness Is Commented Out
-    // (Comment this entire block back out when re-enabling u_harness)
-    // -------------------------------------------------------------------------
-    assign spud_uo_out  = 8'h00;
-    assign spud_uio_out = 8'h00;
-    assign spud_uio_oe  = 8'h00;
-
-    assign spud_A       = 8'h00;
-    assign spud_B       = 8'h00;
-    assign spudx_update = 1'b0;
-
-    assign ms0w0 = 1'b0; assign ms0a0 = 7'd0; assign ms0i0 = 8'h00;
-    assign ms0w1 = 1'b0; assign ms0a1 = 7'd0; assign ms0i1 = 8'h00;
-    assign ms1w0 = 1'b0; assign ms1a0 = 7'd0; assign ms1i0 = 8'h00;
-    assign ms1w1 = 1'b0; assign ms1a1 = 7'd0; assign ms1i1 = 8'h00;
-
-    assign ss0w0 = 1'b0; assign ss0a0 = 7'd0; assign ss0i0 = 8'h00;
-    assign ss0w1 = 1'b0; assign ss0a1 = 7'd0; assign ss0i1 = 8'h00;
-    assign ss1w0 = 1'b0; assign ss1a0 = 7'd0; assign ss1i0 = 8'h00;
-    assign ss1w1 = 1'b0; assign ss1a1 = 7'd0; assign ss1i1 = 8'h00;
-
-    /*
-
-    temporarily disabled
-    t3_harness u_harness (
+    asic_harness u_harness (
         .clk     (clk_div2),
-        .rst_n   (sys_rst_n),
-        .ui_in   (ui_in),
-        .uo_out  (spud_uo_out),
-        .uio_in  (uio_in),
-        .uio_out (spud_uio_out),
-        .uio_oe  (spud_uio_oe),
+        .rst     (sys_rst_n),           // Active-low reset
+        .en      (ena && ui0_sync),     // Low when harness is inactive (ui_in[0] == 0)
+
+        // TT Pin Mapping (adjust bit order per peer's spec)
+        .dmi     (uio_in),
+        .dmo     (spud_uio_out),
+        .doe     (spud_uio_oe),
+        .gpsmi_i (ui_in[6:1]),
+        .rx      (ui_in[7]),
+        .gpsmi_o (spud_uo_out[5:0]),
+        .tx      (spud_uo_out[6]),
+        .o       ({spud_o_unused[1], spud_uo_out[7]}),
 
         // T3 Handshake & Data Interface
-        .t3_a    (spud_A),
-        .t3_b    (spud_B),
-        .t3_q    (harness_read),  // Continuous sp0_trib0 readout
-        .t3ps    (t3_update),     // Slave handshake (T3 -> Harness)
-        .t3pm    (spudx_update),  // Master handshake (Harness -> T3)
+        .t3_ma   (spud_A),
+        .t3_mb   (spud_B),
+        .t3_mq   (harness_read),
+        .t3_mu   (t3_update),           // Slave handshake (T3 -> Harness)
+        .t3_mp   (spudx_update),        // Master handshake (Harness -> T3)
 
         // SRAM Access (Master)
         .ms0w0 (ms0w0), .ms0a0 (ms0a0), .ms0i0 (ms0i0), .ms0o0 (ms0o0),
@@ -279,8 +260,6 @@ clock_addr_wall u_wall (
         .ss1w0 (ss1w0), .ss1a0 (ss1a0), .ss1i0 (ss1i0), .ss1o0 (ss1o0),
         .ss1w1 (ss1w1), .ss1a1 (ss1a1), .ss1i1 (ss1i1), .ss1o1 (ss1o1)
     );
-
-    */
     //sram macros
     //2xdp, 1xsp
 
@@ -681,10 +660,5 @@ clock_addr_wall u_wall (
     );
 
     wire _unused = &{ena, host_hsk_sync, opi_dqsm_out, opi_dqsm_oe, s1_mosi_oe, 1'b0};
-    wire _unused_harness_stub = &{
-        harness_read, t3_update,
-        ms0o0, ms0o1, ms1o0, ms1o1,
-        ss0o0, ss0o1, ss1o0, ss1o1,
-        1'b0
-    };
+    
 endmodule

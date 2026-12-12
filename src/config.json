@@ -114,7 +114,7 @@
         "dir::main/collab/components/sram/macros/128x8dp_3v3r/saad_macros.gds"
       ],
       "lef": [
-        "dir::main/collab/components/sram/macros/128x8dp_3v3r/saad_macros.lef"
+        "dir::DP8TRBlock_128x8.lef"
       ],
       "vh": [
         "dir::main/collab/components/sram/macros/128x8dp_3v3r/saad_macros.v"
@@ -161,5 +161,6 @@
     "xdec16_*",
     "xdec32_*",
     "sa_*"
-  ]
+  ],
+  "RUN_KLAYOUT_RENDER": false
 }

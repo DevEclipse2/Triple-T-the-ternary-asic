@@ -24,8 +24,9 @@ PROJECT_SOURCES = \
 	main/alu/simulated/tritwise_1.v \
 	main/alu/simulated/tritwise_2.v \
 	main/alu/simulated/tritwise_3.v \
-	silicon_art_macro_m4.v \ 
+	main/collab/components/sram/macros/128x8dp_3v3r/saad_macros.v \
 	spudx.v
+	
 ifneq ($(GATES),yes)
 
 # RTL simulation:
