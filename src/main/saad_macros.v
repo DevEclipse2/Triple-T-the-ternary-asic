@@ -83,8 +83,8 @@ module DP8TRBlock_128x8(a1, d1, we1, clk1, q1, a2, d2, we2, clk2, q2,
   input wire [6:0] a2;
   input wire [7:0] d1;
   input wire [7:0] d2;
-  input wire [0:0] we1;
-  input wire [0:0] we2;
+  input wire we1;
+  input wire we2;
   input wire clk1;
   input wire clk2;
   output wire [7:0] q1;
