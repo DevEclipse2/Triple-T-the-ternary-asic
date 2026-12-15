@@ -25,8 +25,8 @@ jobs:
           "$RUNNER_TEMP/artwork/bin/python" src/siliart.py \
             --chip tt_submission/tt_um_triple_t_devEclipse2.gds \
             --out-gds tt_submission/tt_um_triple_t_devEclipse2.gds \
-            --offset-x 16.320 \
-            --offset-y 0.0
+            --offset-x 18.880 \
+            --offset-y 15.680
           python3 - <<'PY'
           import klayout.db as db
 
