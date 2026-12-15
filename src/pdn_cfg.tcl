@@ -16,5 +16,4 @@ define_pdn_grid \
 
 add_pdn_connect \
     -grid sram_grid \
-    -layers "$::env(PDN_VERTICAL_LAYER) Metal3" \
-    -max_columns 1
+    -layers "$::env(PDN_VERTICAL_LAYER) Metal3"
