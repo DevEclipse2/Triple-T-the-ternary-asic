@@ -98,8 +98,8 @@
 "GRT_MACRO_EXTENSION": 3,
   "PNR_SDC_FILE": "dir::pnr_constraints.sdc",
   "SIGNOFF_SDC_FILE": "dir::constraints.sdc",
-  "PL_MACRO_HALO": "0.0 0.0",
-  "PL_MACRO_CHANNEL": "0.56 3.92",
+  "PL_MACRO_HALO": "10.0 10.0",
+  "PL_MACRO_CHANNEL": "15.0 15.0",
   "GRT_ANTENNA_ITERS": 4,
   "RUN_HEURISTIC_DIODE_INSERTION": false,
   "GRT_LAYER_ADJUSTMENTS": [0.0, 0.05, 0.05, 0.0, 0.0],
@@ -107,10 +107,10 @@
   "MACROS": {
     "DP8TRBlock_128x8": {
       "gds": [
-        "dir::DP8TRBlock_128x8_A.gds"
+        "dir::DP8TRBlock_128x8.gds"
       ],
       "lef": [
-        "dir::DP8TRBlock_128x8_A.lef"
+        "dir::DP8TRBlock_128x8.lef"
       ],
       "vh": [
         "dir::main/collab/components/sram/macros/128x8dp_3v3r/saad_macros.v"
