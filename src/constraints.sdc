@@ -41,11 +41,22 @@ proc matches_any {name pats} {
     return 0
 }
 
+proc get_ff_clk_pin {cname} {
+    foreach p {CLK CK CP} {
+        set pin [get_pins -quiet "$cname/$p"]
+        if {[llength $pin] > 0} { return $pin }
+    }
+    return {}
+}
+
 set sys_rst_ff {}
 set core_ce_ffs {}
 set steady_ctrl_src {}
 set core_ce_capture_ffs {}
 set clk_div2_pin {}
+set clk_div2_src {}
+set clk_div4_pin {}
+set clk_div4_src {}
 
 foreach c $all_ffs {
     set cname [get_full_name $c]
@@ -56,9 +67,16 @@ foreach c $all_ffs {
     if {[llength $q_net] == 0} { continue }
     set nname [get_full_name $q_net]
 
-    # Catch the top-level clk_div2 divider flop's Q pin (25 MHz SRAM / harness clock)
-    if {$nname == "clk_div2" || ([string match "*clk_div2" $nname] && ![string match "*u_*" $nname])} {
+    # Catch the top-level clk_div2 divider flop (25 MHz SRAM / harness clock)
+    if {[llength $clk_div2_pin] == 0 && ($nname == "clk_div2" || ([string match "*clk_div2" $nname] && ![string match "*u_*" $nname]))} {
         set clk_div2_pin $q_pin
+        set clk_div2_src [get_ff_clk_pin $cname]
+    }
+
+    # Catch the u_wall clk_div4 divider flop (12.5 MHz clock)
+    if {[llength $clk_div4_pin] == 0 && ($nname == "clk_div4" || [string match "*u_wall*clk_div4" $nname])} {
+        set clk_div4_pin $q_pin
+        set clk_div4_src [get_ff_clk_pin $cname]
     }
 
     if {[string match *sys_rst_n* $nname] || [string match *rst_sync* $nname]} {
@@ -74,15 +92,29 @@ foreach c $all_ffs {
     }
 }
 
-# if {[llength $clk_div2_pin] > 0} {
-#     create_generated_clock -name clk_div2 \
-#         -source [get_ports clk] \
-#         -divide_by 2 \
-#         $clk_div2_pin
-#     puts "CLK_DIV2 DEBUG: created generated clock on [get_full_name $clk_div2_pin]"
-# } else {
-#     puts "CLK_DIV2 WARNING: clk_div2 Q pin not found!"
-# }
+# clk_div2: 25 MHz generated clock for t3_harness and SRAM macros
+if {[llength $clk_div2_pin] > 0 && [llength $clk_div2_src] > 0} {
+    create_generated_clock -name clk_div2 \
+        -master_clock clk \
+        -source $clk_div2_src \
+        -divide_by 2 \
+        $clk_div2_pin
+    puts "CLK_DIV2 DEBUG: created generated clock on [get_full_name $clk_div2_pin] from [get_full_name $clk_div2_src]"
+} else {
+    puts "CLK_DIV2 WARNING: clk_div2 Q/CLK pin not found!"
+}
+
+# clk_div4: 12.5 MHz generated clock from u_wall
+if {[llength $clk_div4_pin] > 0 && [llength $clk_div4_src] > 0} {
+    create_generated_clock -name clk_div4 \
+        -master_clock clk \
+        -source $clk_div4_src \
+        -divide_by 4 \
+        $clk_div4_pin
+    puts "CLK_DIV4 DEBUG: created generated clock on [get_full_name $clk_div4_pin] from [get_full_name $clk_div4_src]"
+} else {
+    puts "CLK_DIV4 WARNING: clk_div4 Q/CLK pin not found!"
+}
 
 puts "MCP DEBUG: all_ffs=[llength $all_ffs], core_ce_ffs=[llength $core_ce_ffs], steady_ctrl_src=[llength $steady_ctrl_src], capture_ffs=[llength $core_ce_capture_ffs]"
 
