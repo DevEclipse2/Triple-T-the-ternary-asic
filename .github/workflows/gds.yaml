@@ -22,7 +22,7 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/artwork"
           "$RUNNER_TEMP/artwork/bin/pip" install --quiet gdstk pillow
-          "$RUNNER_TEMP/artwork/bin/python" scripts/siliart.py \
+          "$RUNNER_TEMP/artwork/bin/python" src/siliart.py \
             --chip tt_submission/tt_um_triple_t_devEclipse2.gds \
             --out-gds tt_submission/tt_um_triple_t_devEclipse2.gds \
             --offset-x 16.320 \
